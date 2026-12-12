@@ -7,6 +7,7 @@ import mcjty.theoneprobe.api.TextStyleClass;
 import mcjty.theoneprobe.apiimpl.ProbeInfo;
 import mcjty.theoneprobe.config.Config;
 import mcjty.theoneprobe.config.TopDisplayTheme;
+import mcjty.theoneprobe.rendering.OverlayRenderer;
 import mcjty.theoneprobe.rendering.RenderHelper;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -166,9 +167,10 @@ public class GuiConfig extends GuiScreen {
 
     private void applyPreset(Preset preset) {
         Config.setDisplayTheme(preset.getDisplayTheme());
-        if (preset.getDisplayTheme() == TopDisplayTheme.VANILLA) {
-            Config.setBoxStyle(preset.getBoxThickness(), preset.getBoxBorderColor(), preset.getBoxFillColor(), preset.getBoxOffset());
+        if (Config.isJadeTheme()) {
+            return;
         }
+        Config.setBoxStyle(preset.getBoxThickness(), preset.getBoxBorderColor(), preset.getBoxFillColor(), preset.getBoxOffset());
 
         for (Map.Entry<TextStyleClass, String> entry : Config.defaultTextStyleClasses.entrySet()) {
             Config.setTextStyle(entry.getKey(), entry.getValue());
@@ -212,6 +214,10 @@ public class GuiConfig extends GuiScreen {
     }
 
     private void renderElements(ProbeInfo probeInfo, IOverlayStyle style) {
+        if (Config.isJadeTheme()) {
+            OverlayRenderer.renderJadePreview(probeInfo, guiLeft, guiTop, WIDTH, HEIGHT);
+            return;
+        }
 
         GlStateManager.pushMatrix();
         GlStateManager.scale(1 / Config.tooltipScale, 1 / Config.tooltipScale, 1 / Config.tooltipScale);

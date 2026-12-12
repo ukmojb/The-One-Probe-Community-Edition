@@ -13,9 +13,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Arranges the top-level probe elements in contiguous, height-balanced columns.
- */
 final class ProbeInfoColumnLayout {
 
     private static final int COLUMN_SPACING = 6;
@@ -125,7 +122,6 @@ final class ProbeInfoColumnLayout {
             int totalHeight = getElementsHeight(elements);
             double targetHeight = Math.max(1.0, screenHeight * (double) maxColumnHeightFraction);
             columnCount = Math.max(1, (int) Math.ceil(totalHeight / targetHeight));
-            // Elements are the smallest units that can be moved without changing an add-on's layout.
             columnCount = Math.min(columnCount, elements.size());
         }
 
@@ -167,7 +163,6 @@ final class ProbeInfoColumnLayout {
                 end++;
             }
 
-            // Always put at least one element in every column.
             if (end == nextElement) {
                 end++;
             }
@@ -227,10 +222,10 @@ final class ProbeInfoColumnLayout {
         return scissor;
     }
 
-    private void setScissor(int x, int y, int width, int height, IntBuffer previousScissor) {
+    private void setScissor(int x, int y, int width, int height, IntBuffer previousScissor, float scale) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        double scaleX = minecraft.displayWidth / (double) screenWidth;
-        double scaleY = minecraft.displayHeight / (double) screenHeight;
+        double scaleX = minecraft.displayWidth * (double) scale / screenWidth;
+        double scaleY = minecraft.displayHeight * (double) scale / screenHeight;
         int scissorX = (int) Math.floor(x * scaleX);
         int scissorY = (int) Math.floor(minecraft.displayHeight - (y + height) * scaleY);
         int scissorWidth = Math.max(0, (int) Math.ceil(width * scaleX));
@@ -260,7 +255,7 @@ final class ProbeInfoColumnLayout {
         }
     }
 
-    private void renderScrollingColumns(int x, int y) {
+    private void renderScrollingColumns(int x, int y, float scale) {
         if (columnsContentHeight <= columnsHeight) {
             renderColumns(x, y);
             return;
@@ -269,7 +264,7 @@ final class ProbeInfoColumnLayout {
         float offset = marqueeOffset(columnsContentHeight, columnsHeight, scrollElapsedMillis);
         boolean restoreScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         IntBuffer previousScissor = restoreScissor ? getScissorBox() : null;
-        setScissor(x, y, columnsWidth, columnsHeight, previousScissor);
+        setScissor(x, y, columnsWidth, columnsHeight, previousScissor, scale);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0.0f, -offset, 0.0f);
         try {
@@ -298,6 +293,10 @@ final class ProbeInfoColumnLayout {
     }
 
     void render(int x, int y) {
+        render(x, y, 1);
+    }
+
+    void render(int x, int y, float scale) {
         if (!headerElements.isEmpty()) {
             for (IElement headerElement : headerElements) {
                 int headerX = centerFirstHeader && headerElement == headerElements.get(0)
@@ -312,7 +311,7 @@ final class ProbeInfoColumnLayout {
         }
 
         if (scrolling) {
-            renderScrollingColumns(x, y);
+            renderScrollingColumns(x, y, scale);
         } else {
             renderColumns(x, y);
         }

@@ -16,6 +16,7 @@ import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.File;
 import java.util.HashMap;
@@ -34,6 +35,7 @@ public class Config {
     public static Configuration mainConfig;
     public static String CATEGORY_THEONEPROBE = "theoneprobe";
     public static String CATEGORY_PROVIDERS = "providers";
+    public static final String CATEGORY_JADE = "jade";
     public static String CATEGORY_CLIENT = "client";
     public static int needsProbe = PROBE_NEEDEDFOREXTENDED;
 
@@ -47,7 +49,6 @@ public class Config {
     public static boolean supportBaubles = true;
     public static boolean spawnNote = true;
 
-    // Chest related settings
     public static int showSmallChestContentsWithoutSneaking = 0;
     public static int showItemDetailThresshold = 4;
     public static String[] showContentsWithoutSneaking = {"storagedrawers:basicDrawers", "storagedrawersextra:extra_drawers"};
@@ -64,7 +65,7 @@ public class Config {
     public static boolean compactEqualStacks = true;
     public static boolean holdKeyToMakeVisible = false;
     public static boolean showDebugInfo = true;
-    public static int showBreakProgress = 1;    // 0 == off, 1 == bar, 2 == text
+    public static int showBreakProgress = 1;
     public static final String AUTO_WRAP_NONE = "NONE";
     public static final String AUTO_WRAP_ALL_CHANGE = "ALL_CHANGE";
     public static final String AUTO_WRAP_ELEMENT_CHANGE = "ELEMENT_CHANGE";
@@ -114,6 +115,7 @@ public class Config {
 
     public static TopDisplayTheme displayTheme;
     private static IOverlayStyle defaultOverlayStyle;
+    private static JadeConfig.FluidMode lastFluidMode = JadeConfig.FluidMode.ANY;
     private static ProbeConfig defaultConfig = new ProbeConfig();
     private static IProbeConfig realConfig;
 
@@ -130,6 +132,8 @@ public class Config {
         defaultTextStyleClasses.put(PROGRESS, "white");
         textStyleClasses = new HashMap<>(defaultTextStyleClasses);
     }
+
+    public static JadeConfig jade = new JadeConfig(new Configuration());
 
     public static ProbeConfig getDefaultConfig() {
         return defaultConfig;
@@ -219,11 +223,7 @@ public class Config {
     public static void setupStyleConfig(Configuration cfg) {
         displayTheme = TopDisplayTheme.valueOf(cfg.getString("DisplayTheme",
                 CATEGORY_CLIENT, TopDisplayTheme.VANILLA.name(),
-                "This setting lets you choose a predefined theme for display. \n" +
-                        "When set to VANILLA, the option is ignored. \n" +
-                        "Choosing any other theme will override the individual settings for Box Border, Fill Color, Thickness, and Offset.\n" +
-                        "All theme : VANILLA, JADE",
-                DISPLAY_THEMES));
+                "VANILLA uses the appearance settings in the client section. JADE uses the jade section.", DISPLAY_THEMES));
 
         leftX = cfg.getInt("boxLeftX", CATEGORY_CLIENT, leftX, -1, 10000, "The distance to the left side of the screen. Use -1 if you don't want to set this");
         rightX = cfg.getInt("boxRightX", CATEGORY_CLIENT, rightX, -1, 10000, "The distance to the right side of the screen. Use -1 if you don't want to set this");
@@ -241,12 +241,12 @@ public class Config {
         tooltipScale = cfg.getFloat("tooltipScale", CATEGORY_CLIENT, tooltipScale, 0.4f, 5.0f, "The scale of the tooltips, 1 is default, 2 is smaller");
         chestContentsBorderColor = parseColor(cfg.getString("chestContentsBorderColor", CATEGORY_CLIENT, Integer.toHexString(chestContentsBorderColor), "Color of the border of the chest contents box (0 to disable)"));
         showBreakProgress = cfg.getInt("showBreakProgress", CATEGORY_CLIENT, showBreakProgress, 0, 2, "0 means don't show break progress, 1 is show as bar, 2 is show as text");
-        autoWrapMode = loadAutoWrapMode(cfg);
+        autoWrapMode = loadAutoWrapMode(cfg, CATEGORY_CLIENT);
         autoWrapColumnHeight = cfg.getFloat("autoWrapColumnHeight", CATEGORY_CLIENT, autoWrapColumnHeight, 0.1f, 1.0f, "Maximum target height of a probe column as a fraction of the screen height");
         autoScrollMaxElements = cfg.getInt("autoScrollMaxElements", CATEGORY_CLIENT, autoScrollMaxElements, 1, 100, "Maximum number of non-header elements visible at once in ELEMENT_SCROLL mode");
         boxResizeAnimation = cfg.getBoolean("boxResizeAnimation", CATEGORY_CLIENT, boxResizeAnimation, "If true the probe box smoothly animates size changes when displayed information changes");
-        overlayFadeAnimation = cfg.getBoolean("overlayFadeAnimation", CATEGORY_CLIENT, displayTheme == TopDisplayTheme.JADE, "If true the probe overlay fades in and out. Enabled by default for the JADE display theme");
-        overlayFadeSpeed = cfg.getFloat("overlayFadeSpeed", CATEGORY_CLIENT, overlayFadeSpeed, 0.1f, 5.0f, "Fade speed in opacity units per client tick. Jade's default speed is 0.6");
+        overlayFadeAnimation = cfg.getBoolean("overlayFadeAnimation", CATEGORY_CLIENT, false, "Fade the VANILLA overlay in and out.");
+        overlayFadeSpeed = cfg.getFloat("overlayFadeSpeed", CATEGORY_CLIENT, overlayFadeSpeed, 0.1f, 5.0f, "Change in opacity per client tick when the VANILLA overlay fades in or out.");
         harvestStyleVanilla = cfg.getBoolean("harvestStyleVanilla", CATEGORY_CLIENT, harvestStyleVanilla, "true means shows harvestability with vanilla style icons");
         showCustomHarvestLevelName = cfg.getBoolean("showCustomHarvestLevelName", CATEGORY_CLIENT, showCustomHarvestLevelName, "true means shows Custom harvestLevel (you can chance name in the lang)");
         showEntityModel = cfg.getBoolean("showEntityModel", CATEGORY_CLIENT, showEntityModel, "true means shows entity model");
@@ -268,25 +268,22 @@ public class Config {
 
         extendedInMain = cfg.getBoolean("extendedInMain", CATEGORY_CLIENT, extendedInMain, "If true the probe will automatically show extended information if it is in your main hand (so not required to sneak)");
 
-        handleTheme();
+        jade = new JadeConfig(cfg);
+        updateDefaultOverlayStyle();
     }
 
-    private static String loadAutoWrapMode(Configuration cfg) {
-        ConfigCategory clientCategory = cfg.getCategory(CATEGORY_CLIENT);
-        String defaultMode = autoWrapMode;
-
-        // Migrate the boolean option used by earlier versions of automatic wrapping.
-        if (clientCategory.containsKey("autoWrapColumns")) {
+    static String loadAutoWrapMode(Configuration cfg, String category) {
+        ConfigCategory clientCategory = cfg.getCategory(category);
+        String defaultMode = AUTO_WRAP_ELEMENT_CHANGE;
+        if (CATEGORY_CLIENT.equals(category) && clientCategory.containsKey("autoWrapColumns")) {
             Property legacyProperty = clientCategory.remove("autoWrapColumns");
             if (!clientCategory.containsKey("autoWrapMode")) {
                 defaultMode = legacyProperty.getBoolean(true) ? AUTO_WRAP_ALL_CHANGE : AUTO_WRAP_NONE;
             }
         }
 
-        String mode = cfg.getString("autoWrapMode", CATEGORY_CLIENT, defaultMode,
-                "Whether to use automatic column wrapping? NONE = disabled, ALL_CHANGE = wrap all elements, " +
-                        "ELEMENT_CHANGE = keep the name and harvest information centered and wrap the remaining elements, " +
-                        "ELEMENT_SCROLL = keep the name and harvest information in their original positions and scroll the remaining elements",
+        String mode = cfg.getString("autoWrapMode", category, defaultMode,
+                "NONE disables wrapping. ALL_CHANGE wraps all elements. ELEMENT_CHANGE keeps the header fixed and wraps the remaining elements. ELEMENT_SCROLL keeps the header fixed and scrolls the remaining elements.",
                 AUTO_WRAP_MODES);
         for (String validMode : AUTO_WRAP_MODES) {
             if (validMode.equals(mode)) {
@@ -294,23 +291,36 @@ public class Config {
             }
         }
 
-        cfg.get(CATEGORY_CLIENT, "autoWrapMode", defaultMode).set(defaultMode);
+        LogManager.getLogger().error("Invalid {}.autoWrapMode value {}. Resetting to {}.", category, mode, defaultMode);
+        cfg.get(category, "autoWrapMode", defaultMode).set(defaultMode);
         return defaultMode;
     }
 
-    private static void handleTheme() {
-        switch (displayTheme) {
-            case JADE:
-                boxBorderColor = displayTheme.displayBoxBorderColor;
-                boxFillColor = displayTheme.displayBoxFillColor;
-                boxOffset = displayTheme.displayBoxOffset;
-                boxThickness = displayTheme.displayBoxThickness;
-                boxResizeAnimation = true;
-        }
+    public static float getTooltipScale() {
+        return isJadeTheme() ? 1.0f / jade.overlayScale : tooltipScale;
+    }
+
+    public static boolean requiresVisibilityKey() {
+        return isJadeTheme() ? jade.displayMode == JadeConfig.DisplayMode.HOLD_KEY : holdKeyToMakeVisible;
+    }
+
+    public static boolean showsLiquids() {
+        return isJadeTheme() ? jade.fluidMode != JadeConfig.FluidMode.NONE : showLiquids;
+    }
+
+    private static void saveJade() {
+        jade = new JadeConfig(mainConfig);
+        updateDefaultOverlayStyle();
+        mainConfig.save();
     }
 
     public static void setTextStyle(TextStyleClass styleClass, String style) {
         Configuration cfg = mainConfig;
+        if (isJadeTheme()) {
+            cfg.getCategory(CATEGORY_JADE).get("textStyle" + styleClass.getReadableName()).set(style);
+            saveJade();
+            return;
+        }
         Config.textStyleClasses.put(styleClass, style);
         cfg.get(CATEGORY_CLIENT, "textStyle" + styleClass.getReadableName(), style).set(style);
         cfg.save();
@@ -325,6 +335,14 @@ public class Config {
 
     public static void setLiquids(boolean liquids) {
         Configuration cfg = mainConfig;
+        if (isJadeTheme()) {
+            if (jade.fluidMode != JadeConfig.FluidMode.NONE) {
+                lastFluidMode = jade.fluidMode;
+            }
+            cfg.getCategory(CATEGORY_JADE).get("fluidMode").set(liquids ? lastFluidMode.name() : JadeConfig.FluidMode.NONE.name());
+            saveJade();
+            return;
+        }
         Config.showLiquids = liquids;
         cfg.get(CATEGORY_CLIENT, "showLiquids", showLiquids).set(liquids);
         cfg.save();
@@ -332,6 +350,11 @@ public class Config {
 
     public static void setVisible(boolean visible) {
         Configuration cfg = mainConfig;
+        if (isJadeTheme()) {
+            cfg.getCategory(CATEGORY_JADE).get("displayTooltip").set(visible);
+            saveJade();
+            return;
+        }
         Config.isVisible = visible;
         cfg.get(CATEGORY_CLIENT, "isVisible", isVisible).set(visible);
         cfg.save();
@@ -346,6 +369,13 @@ public class Config {
 
     public static void setPos(int leftx, int topy, int rightx, int bottomy) {
         Configuration cfg = mainConfig;
+        if (isJadeTheme()) {
+            ConfigCategory category = cfg.getCategory(CATEGORY_JADE);
+            setJadePosition(category, "X", leftx, rightx);
+            setJadePosition(category, "Y", topy, bottomy);
+            saveJade();
+            return;
+        }
         Config.leftX = leftx;
         Config.topY = topy;
         Config.rightX = rightx;
@@ -358,7 +388,19 @@ public class Config {
         updateDefaultOverlayStyle();
     }
 
+    private static void setJadePosition(ConfigCategory category, String axis, int start, int end) {
+        String anchor = start >= 0 ? "0" : end >= 0 ? "1" : "0.5";
+        category.get("overlayPos" + axis).set(anchor);
+        category.get("overlayAnchor" + axis).set(anchor);
+        category.get("offset" + axis).set(start >= 0 ? start : -Math.max(0, end));
+    }
+
     public static void setScale(float scale) {
+        if (isJadeTheme()) {
+            mainConfig.getCategory(CATEGORY_JADE).get("overlayScale").set(Float.toString(1.0f / scale));
+            saveJade();
+            return;
+        }
         Configuration cfg = mainConfig;
         tooltipScale = scale;
         cfg.get(CATEGORY_CLIENT, "tooltipScale", tooltipScale).set(tooltipScale);
@@ -368,6 +410,18 @@ public class Config {
 
     public static void setBoxStyle(int thickness, int borderColor, int fillcolor, int offset) {
         Configuration cfg = mainConfig;
+        if (isJadeTheme()) {
+            ConfigCategory category = cfg.getCategory(CATEGORY_JADE);
+            category.get("activeTheme").set("CUSTOM");
+            category.get("borderWidth").set(thickness);
+            category.get("outlineWidth").set(offset);
+            category.get("borderColor").set(String.format("%08X", borderColor));
+            category.get("backgroundColor").set(String.format("%08X", fillcolor));
+            category.get("opacity").set("1.0");
+            category.get("gradient").set(false);
+            saveJade();
+            return;
+        }
         boxThickness = thickness;
         boxBorderColor = borderColor;
         boxFillColor = fillcolor;
@@ -383,9 +437,6 @@ public class Config {
     public static void setDisplayTheme(TopDisplayTheme theme) {
         Configuration cfg = mainConfig;
         displayTheme = theme;
-        if (theme == TopDisplayTheme.JADE) {
-            handleTheme();
-        }
         cfg.get(CATEGORY_CLIENT, "DisplayTheme", TopDisplayTheme.VANILLA.name()).set(theme.name());
         cfg.save();
         updateDefaultOverlayStyle();
@@ -407,6 +458,9 @@ public class Config {
     }
 
     public static String getTextStyle(TextStyleClass styleClass) {
+        if (isJadeTheme()) {
+            return configToTextFormat(jade.textStyles.get(styleClass));
+        }
         if (textStyleClasses.containsKey(styleClass)) {
             return configToTextFormat(textStyleClasses.get(styleClass));
         }
@@ -417,12 +471,21 @@ public class Config {
         try {
             return (int) Long.parseLong(col, 16);
         } catch (NumberFormatException e) {
-            System.out.println("Config.parseColor");
+            LogManager.getLogger().error("Cannot parse {} as a hexadecimal color.", col, e);
             return 0;
         }
     }
 
     public static void updateDefaultOverlayStyle() {
+        if (isJadeTheme()) {
+            defaultOverlayStyle = new DefaultOverlayStyle()
+                    .borderThickness(jade.borderWidth)
+                    .borderColor(jade.borderColor)
+                    .boxColor(jade.backgroundColor)
+                    .borderOffset(jade.outlineWidth)
+                    .location(-1, -1, -1, -1);
+            return;
+        }
         defaultOverlayStyle = new DefaultOverlayStyle()
                 .borderThickness(boxThickness)
                 .borderColor(boxBorderColor)

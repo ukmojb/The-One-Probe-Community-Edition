@@ -17,6 +17,20 @@ public class ElementHorizontal extends AbstractElementPanel {
         super(buf);
     }
 
+    public IElement getLeadingIcon() {
+        if (children.size() < 2) {
+            return null;
+        }
+        IElement first = children.get(0);
+        return first instanceof ElementItemStack || first instanceof ElementEntity || first instanceof ElementIcon ? first : null;
+    }
+
+    public ElementHorizontal withoutLeadingIcon() {
+        ElementHorizontal row = new ElementHorizontal(borderColor, spacing, alignment);
+        row.children.addAll(children.subList(getLeadingIcon() == null ? 0 : 1, children.size()));
+        return row;
+    }
+
     @Override
     public void render(int x, int y) {
         super.render(x, y);

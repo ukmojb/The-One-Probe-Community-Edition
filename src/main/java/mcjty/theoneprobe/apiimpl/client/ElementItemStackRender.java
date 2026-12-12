@@ -22,7 +22,6 @@ public class ElementItemStackRender {
             String amount = formatAmount(itemStack.getCount());
 
             if (!RenderHelper.renderItemStack(Minecraft.getMinecraft(), itemRender, itemStack, x + (style.getWidth() - 18) / 2, y + (style.getHeight() - 18) / 2, amount)) {
-                // There was a crash rendering this item
                 RenderHelper.renderText(Minecraft.getMinecraft(), x, y, TextFormatting.RED + "ERROR: " + itemStack.getDisplayName());
             }
         }
@@ -34,7 +33,7 @@ public class ElementItemStackRender {
         }
 
         if (Config.isJadeTheme()) {
-            return toJadeShortNumber(size);
+            return Config.jade.compactNumbers ? toJadeShortNumber(size) : String.valueOf(size);
         }
 
         if (size < 100000) {

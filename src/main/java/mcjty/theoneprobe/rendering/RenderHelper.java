@@ -1,6 +1,8 @@
 package mcjty.theoneprobe.rendering;
 
 import mcjty.theoneprobe.TheOneProbe;
+import mcjty.theoneprobe.config.Config;
+import mcjty.theoneprobe.config.JadeConfig;
 import mcjty.theoneprobe.network.ThrowableIdentity;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -28,6 +30,7 @@ public class RenderHelper {
 
     public static float rot = 0.0f;
     private static float overlayAlpha = 1.0f;
+    static JadeConfig jadeTextStyle;
     private static Framebuffer itemRenderTarget;
     private static float jadeBreakBarAlpha = 0.0f;
     private static float jadeBreakBarLastDamage = 0.0f;
@@ -73,7 +76,6 @@ public class RenderHelper {
         GlStateManager.rotate(-135F, 0.0F, 1.0F, 0.0F);
         GlStateManager.rotate(rot, 0.0F, 1.0F, 0.0F);
         GlStateManager.rotate(0.0F, 1.0F, 0.0F, 0.0F);
-//        entity.renderYawOffset = entity.rotationYaw = entity.prevRotationYaw = entity.prevRotationYawHead = entity.rotationYawHead = 0;//this.rotateTurret;
         GlStateManager.translate(0.0F, (float) entity.getYOffset() + (entity instanceof EntityHanging ? 0.5F : 0.0F), 0.0F);
         try {
             entity.rotationPitch = 0.0F;
@@ -139,7 +141,6 @@ public class RenderHelper {
     }
 
     public static boolean renderIcon(Minecraft mc, RenderItem itemRender, TextureAtlasSprite itm, int xo, int yo, boolean highlight) {
-        //itemRender.renderIcon(xo, yo, itm, 16, 16); //TODO: Make
         return true;
     }
 
@@ -183,14 +184,10 @@ public class RenderHelper {
         return rc;
     }
 
-    /**
-     * Draws a rectangle with a vertical gradient between the specified colors.
-     * x2 and y2 are not included.
-     */
+    /** 渐变矩形和边框的右边界 x2、下边界 y2 均不包含在绘制区域内。 */
     public static void drawVerticalGradientRect(int x1, int y1, int x2, int y2, int color1, int color2) {
         color1 = applyOverlayAlpha(color1);
         color2 = applyOverlayAlpha(color2);
-//        this.zLevel = 300.0F;
         float zLevel = 0.0f;
 
         float f = (color1 >> 24 & 255) / 255.0F;
@@ -221,14 +218,9 @@ public class RenderHelper {
         GlStateManager.enableTexture2D();
     }
 
-    /**
-     * Draws a rectangle with a horizontal gradient between the specified colors.
-     * x2 and y2 are not included.
-     */
     public static void drawHorizontalGradientRect(int x1, int y1, int x2, int y2, int color1, int color2) {
         color1 = applyOverlayAlpha(color1);
         color2 = applyOverlayAlpha(color2);
-//        this.zLevel = 300.0F;
         float zLevel = 0.0f;
 
         float f = (color1 >> 24 & 255) / 255.0F;
@@ -266,44 +258,34 @@ public class RenderHelper {
         Gui.drawRect(x1, y1, x1 + 1, y2, applyOverlayAlpha(color));
     }
 
-    // Draw a small triangle. x,y is the coordinate of the left point
     public static void drawLeftTriangle(int x, int y, int color) {
         drawVerticalLine(x, y, y, color);
         drawVerticalLine(x + 1, y - 1, y + 1, color);
         drawVerticalLine(x + 2, y - 2, y + 2, color);
     }
 
-    // Draw a small triangle. x,y is the coordinate of the right point
     public static void drawRightTriangle(int x, int y, int color) {
         drawVerticalLine(x, y, y, color);
         drawVerticalLine(x - 1, y - 1, y + 1, color);
         drawVerticalLine(x - 2, y - 2, y + 2, color);
     }
 
-    // Draw a small triangle. x,y is the coordinate of the top point
     public static void drawUpTriangle(int x, int y, int color) {
         drawHorizontalLine(x, y, x, color);
         drawHorizontalLine(x - 1, y + 1, x + 1, color);
         drawHorizontalLine(x - 2, y + 2, x + 2, color);
     }
 
-    // Draw a small triangle. x,y is the coordinate of the bottom point
     public static void drawDownTriangle(int x, int y, int color) {
         drawHorizontalLine(x, y, x, color);
         drawHorizontalLine(x - 1, y - 1, x + 1, color);
         drawHorizontalLine(x - 2, y - 2, x + 2, color);
     }
 
-    /**
-     * Draw a button box. x2 and y2 are not included.
-     */
     public static void drawFlatButtonBox(int x1, int y1, int x2, int y2, int bright, int average, int dark) {
         drawBeveledBox(x1, y1, x2, y2, bright, dark, average);
     }
 
-    /**
-     * Draw a button box. x2 and y2 are not included.
-     */
     public static void drawFlatButtonBoxGradient(int x1, int y1, int x2, int y2, int bright, int average1, int average2, int dark) {
         drawVerticalGradientRect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, average2, average1);
         drawHorizontalLine(x1, y1, x2 - 1, bright);
@@ -312,9 +294,6 @@ public class RenderHelper {
         drawHorizontalLine(x1, y2 - 1, x2, dark);
     }
 
-    /**
-     * Draw a beveled box. x2 and y2 are not included.
-     */
     public static void drawBeveledBox(int x1, int y1, int x2, int y2, int topleftcolor, int botrightcolor, int fillcolor) {
         if (fillcolor != -1) {
             Gui.drawRect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, applyOverlayAlpha(fillcolor));
@@ -325,9 +304,6 @@ public class RenderHelper {
         drawHorizontalLine(x1, y2 - 1, x2, botrightcolor);
     }
 
-    /**
-     * Draw a thick beveled box. x2 and y2 are not included.
-     */
     public static void drawThickBeveledBox(int x1, int y1, int x2, int y2, int thickness, int topleftcolor, int botrightcolor, int fillcolor) {
         if (fillcolor != -1) {
             Gui.drawRect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, applyOverlayAlpha(fillcolor));
@@ -338,9 +314,6 @@ public class RenderHelper {
         Gui.drawRect(x1, y2 - thickness, x2, y2, applyOverlayAlpha(botrightcolor));
     }
 
-    /**
-     * Draw a extra border. x2 and y2 are not included.
-     */
     public static void drawExtraBorder(int x1, int y1, int x2, int y2, int thickness, int extraBorderColor) {
         int fadedColor = applyOverlayAlpha(extraBorderColor);
         Gui.drawRect(x1, y1 - 1, x2, y1 + thickness - 1, fadedColor);
@@ -349,10 +322,12 @@ public class RenderHelper {
         Gui.drawRect(x1, y2 - thickness + 1, x2, y2 + 1, fadedColor);
     }
 
-    /**
-     * Draw a jade-style break progress strip.
-     * The left edge is fixed and the right edge grows with damage (0..1).
-     */
+    static void resetJadeBreakProgress() {
+        jadeBreakBarAlpha = 0;
+        jadeBreakBarLastDamage = 0;
+        jadeBreakBarLastRenderTime = 0;
+    }
+
     public static void drawJadeBreakProgress(int x1, int y1, int x2, int y2, int thickness, int extraBorderColor, float damage) {
         long now = System.currentTimeMillis();
         if (jadeBreakBarLastRenderTime == 0L) {
@@ -365,7 +340,9 @@ public class RenderHelper {
         float previousDamage = jadeBreakBarLastDamage;
         float targetAlpha = clampedDamage > 0.0f ? 1.0f : 0.0f;
         float fadeSpeed = targetAlpha > jadeBreakBarAlpha ? 12.0f : 6.0f;
-        if (targetAlpha > jadeBreakBarAlpha) {
+        if (Config.isJadeTheme() && !Config.jade.animation) {
+            jadeBreakBarAlpha = targetAlpha;
+        } else if (targetAlpha > jadeBreakBarAlpha) {
             jadeBreakBarAlpha = Math.min(targetAlpha, jadeBreakBarAlpha + fadeSpeed * dt);
         } else {
             jadeBreakBarAlpha = Math.max(targetAlpha, jadeBreakBarAlpha - fadeSpeed * dt);
@@ -374,7 +351,6 @@ public class RenderHelper {
         if (clampedDamage > 0.0f) {
             jadeBreakBarLastDamage = clampedDamage;
         } else if (previousDamage >= 0.9f) {
-            // Breaking finished this frame: keep a full-length strip for fade-out.
             jadeBreakBarLastDamage = 1.0f;
         }
         float displayDamage = clampedDamage > 0.0f ? clampedDamage : jadeBreakBarLastDamage;
@@ -399,9 +375,6 @@ public class RenderHelper {
         Gui.drawRect(x1, y2 - thickness + 1, right, y2 + 1, animatedColor);
     }
 
-    /**
-     * Draws a textured rectangle at the stored z-value. Args: x, y, u, v, width, height
-     */
     public static void drawTexturedModalRect(int x, int y, int u, int v, int width, int height, int twidth, int theight) {
         float zLevel = 0.01f;
         float f = (1.0f / twidth);
@@ -417,9 +390,6 @@ public class RenderHelper {
         tessellator.draw();
     }
 
-    /**
-     * Draws a textured rectangle at the stored z-value. Args: x, y, u, v, width, height
-     */
     public static void drawTexturedModalRect(int x, int y, int u, int v, int width, int height) {
         float zLevel = 0.01f;
         float f = (1 / 256.0f);
@@ -535,14 +505,6 @@ public class RenderHelper {
         GlStateManager.rotate(Minecraft.getMinecraft().getRenderManager().playerViewX, 1.0F, 0.0F, 0.0F);
     }
 
-    /**
-     * Draw a beam with some thickness.
-     *
-     * @param S
-     * @param E
-     * @param P
-     * @param width
-     */
     public static void drawBeam(Vector S, Vector E, Vector P, float width) {
         Vector PS = Sub(S, P);
         Vector SE = Sub(E, S);
@@ -593,7 +555,7 @@ public class RenderHelper {
                 renderItemOverlayIntoGUI(mc.fontRenderer, itm, x, y, txt, txt.length() - 2);
             } catch (Exception e) {
                 ThrowableIdentity.registerThrowable(e);
-                rc = false; // Report error
+                rc = false;
             }
             GlStateManager.popMatrix();
             GlStateManager.disableRescaleNormal();
@@ -664,9 +626,6 @@ public class RenderHelper {
         GlStateManager.enableDepth();
     }
 
-    /**
-     * Renders the stack size and/or damage bar for the given ItemStack.
-     */
     public static void renderItemOverlayIntoGUI(FontRenderer fr, ItemStack stack, int xPosition, int yPosition, @Nullable String text,
                                                 int scaled) {
         if (!stack.isEmpty()) {
@@ -680,23 +639,22 @@ public class RenderHelper {
                 GlStateManager.disableDepth();
                 GlStateManager.enableBlend();
                 GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+                int amountColor = jadeTextStyle == null ? 0xFFFFFFFF : jadeTextStyle.itemAmountColor;
                 if (scaled >= 2) {
                     GlStateManager.pushMatrix();
                     GlStateManager.scale(.5f, .5f, .5f);
-                    fr.drawStringWithShadow(s, ((xPosition + 19 - 2) * 2 - 1 - fr.getStringWidth(s)), yPosition * 2 + 24, applyOverlayAlpha(0xFFFFFFFF));
+                    drawText(fr, s, ((xPosition + 19 - 2) * 2 - 1 - fr.getStringWidth(s)), yPosition * 2 + 24, amountColor);
                     GlStateManager.popMatrix();
                 } else if (scaled == 1) {
                     GlStateManager.pushMatrix();
                     GlStateManager.scale(.75f, .75f, .75f);
-                    fr.drawStringWithShadow(s, ((xPosition - 2) * 1.34f + 24 - fr.getStringWidth(s)), yPosition * 1.34f + 14, applyOverlayAlpha(0xFFFFFFFF));
+                    drawText(fr, s, ((xPosition - 2) * 1.34f + 24 - fr.getStringWidth(s)), yPosition * 1.34f + 14, amountColor);
                     GlStateManager.popMatrix();
                 } else {
-                    fr.drawStringWithShadow(s, (xPosition + 19 - 2 - fr.getStringWidth(s)), (yPosition + 6 + 3), applyOverlayAlpha(0xFFFFFFFF));
+                    drawText(fr, s, (xPosition + 19 - 2 - fr.getStringWidth(s)), (yPosition + 6 + 3), amountColor);
                 }
                 GlStateManager.enableLighting();
                 GlStateManager.enableDepth();
-                // Fixes opaque cooldown overlay a bit lower
-                // TODO: check if enabled blending still screws things up down the line.
                 GlStateManager.enableBlend();
             }
 
@@ -742,9 +700,6 @@ public class RenderHelper {
         }
     }
 
-    /**
-     * Draw with the WorldRenderer
-     */
     private static void draw(BufferBuilder renderer, int x, int y, int width, int height, int red, int green, int blue, int alpha) {
         renderer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
         renderer.pos((x + 0), (y + 0), 0.0D).color(red, green, blue, alpha).endVertex();
@@ -754,6 +709,16 @@ public class RenderHelper {
         Tessellator.getInstance().draw();
     }
 
+
+    private static void drawText(FontRenderer font, String text, float x, float y, int color) {
+        int faded = applyOverlayAlpha(color);
+        // 1.12 的 FontRenderer 会把小于 4 的 alpha 当作不透明颜色。
+        if (jadeTextStyle == null) {
+            font.drawStringWithShadow(text, x, y, faded);
+        } else if ((faded >>> 24) >= 4) {
+            font.drawString(text, x, y, faded, jadeTextStyle.textShadow);
+        }
+    }
 
     public static int renderText(Minecraft mc, int x, int y, String txt) {
         setOverlayColor();
@@ -770,11 +735,9 @@ public class RenderHelper {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         int width = mc.fontRenderer.getStringWidth(txt);
-        mc.fontRenderer.drawStringWithShadow(txt, x, y, applyOverlayAlpha(0xFFFFFFFF));
+        drawText(mc.fontRenderer, txt, x, y, jadeTextStyle == null ? 0xFFFFFFFF : jadeTextStyle.textColor);
         GlStateManager.enableLighting();
         GlStateManager.enableDepth();
-        // Fixes opaque cooldown overlay a bit lower
-        // TODO: check if enabled blending still screws things up down the line.
         GlStateManager.enableBlend();
 
 

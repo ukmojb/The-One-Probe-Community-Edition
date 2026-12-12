@@ -9,13 +9,11 @@ public class KeyInputHandler {
     @SubscribeEvent
     public void onKeyInput(InputEvent.KeyInputEvent event) {
         if (KeyBindings.toggleLiquids.isPressed()) {
-            Config.setLiquids(!Config.showLiquids);
+            Config.setLiquids(!Config.showsLiquids());
         } else if (KeyBindings.toggleVisible.isPressed()) {
-            if (!Config.holdKeyToMakeVisible) {
-                Config.setVisible(!Config.isVisible);
+            if (!Config.requiresVisibilityKey()) {
+                Config.setVisible(!(Config.isJadeTheme() ? Config.jade.displayTooltip : Config.isVisible));
             }
-//        } else if (KeyBindings.generateLag.isPressed()) {
-//            PacketHandler.INSTANCE.sendToServer(new PacketGenerateLag());
         }
     }
 }

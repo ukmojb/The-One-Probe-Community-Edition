@@ -1,6 +1,7 @@
 package mcjty.theoneprobe;
 
 import mcjty.theoneprobe.api.ProbeMode;
+import mcjty.theoneprobe.api.TextStyleClass;
 import mcjty.theoneprobe.config.Config;
 import mcjty.theoneprobe.gui.GuiConfig;
 import mcjty.theoneprobe.gui.GuiNote;
@@ -15,7 +16,10 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.client.event.GuiOpenEvent;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -33,31 +37,56 @@ public class ClientForgeEventHandlers {
             GuiScreen current = Minecraft.getMinecraft().currentScreen;
             if (event.getGui() == null && (current instanceof GuiConfig || current instanceof GuiNote)) {
                 ignoreNextGuiClose = false;
-                // We don't want our gui to be closed for a new 'null' guil
                 event.setCanceled(true);
             }
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onItemTooltip(ItemTooltipEvent event) {
+        if (!Config.isJadeTheme() || !Config.jade.itemModNameTooltip || event.getItemStack().isEmpty()) {
+            return;
+        }
+        String id = event.getItemStack().getItem().getCreatorModId(event.getItemStack());
+        ModContainer mod = Loader.instance().getIndexedModList().get(id);
+        if (mod == null) {
+            return;
+        }
+        String name = mod.getName();
+        for (String line : event.getToolTip()) {
+            if (name.equals(TextFormatting.getTextWithoutFormattingCodes(line))) {
+                return;
+            }
+        }
+        event.getToolTip().add(Config.getTextStyle(TextStyleClass.MODNAME) + name);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void renderGameOverlayEvent(RenderGameOverlayEvent.Pre event) {
+        if (event.getType() == RenderGameOverlayEvent.ElementType.ALL) {
+            OverlayRenderer.startFrame();
+        }
+        if (Config.isJadeTheme() && event instanceof RenderGameOverlayEvent.BossInfo && !event.isCanceled()) {
+            RenderGameOverlayEvent.BossInfo bar = (RenderGameOverlayEvent.BossInfo) event;
+            if (OverlayRenderer.recordBossBar(bar.getY() + 9) && !hideJade()) {
+                bar.setCanceled(true);
+            }
+        }
         if (event.getType() != RenderGameOverlayEvent.ElementType.TEXT) {
             return;
         }
 
-        if (Config.holdKeyToMakeVisible) {
-            if (!KeyBindings.toggleVisible.isKeyDown()) {
-                return;
-            }
-        } else {
-            if (!Config.isVisible) {
-                return;
-            }
-            if (Loader.isModLoaded("gamestages") && GameStageShow.topstage.containsKey("all")) {
-                if (!GameStageHelper.clientHasStage(Minecraft.getMinecraft().player, GameStageShow.topstage.get("all"))) {
-                    return;
-                }
-            }
+        if (Config.isJadeTheme() && hideJade()) {
+            OverlayRenderer.hideOverlay();
+            return;
+        }
+        if (!Config.isJadeTheme() && (Config.holdKeyToMakeVisible ? !KeyBindings.toggleVisible.isKeyDown() : !Config.isVisible)) {
+            return;
+        }
+        if ((Config.isJadeTheme() || !Config.holdKeyToMakeVisible) && Loader.isModLoaded("gamestages")
+                && GameStageShow.topstage.containsKey("all")
+                && !GameStageHelper.clientHasStage(Minecraft.getMinecraft().player, GameStageShow.topstage.get("all"))) {
+            return;
         }
 
         if (hasItemInEitherHand(ModItems.creativeProbe)) {
@@ -76,6 +105,17 @@ public class ClientForgeEventHandlers {
                     break;
             }
         }
+    }
+
+    private boolean hideJade() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return !Config.jade.displayTooltip
+                || Config.requiresVisibilityKey() && !KeyBindings.toggleVisible.isKeyDown()
+                || Config.jade.hideFromGUIs && mc.currentScreen != null
+                || Config.jade.hideFromDebug && mc.gameSettings.showDebugInfo
+                || Config.jade.hideFromTabList && mc.gameSettings.keyBindPlayerList.isKeyDown()
+                && (!mc.isIntegratedServerRunning() || mc.player.connection.getPlayerInfoMap().size() > 1
+                || mc.world.getScoreboard().getObjectiveInDisplaySlot(0) != null);
     }
 
     private ProbeMode getModeForPlayer() {

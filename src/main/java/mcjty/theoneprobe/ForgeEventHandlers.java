@@ -19,8 +19,10 @@ public class ForgeEventHandlers {
 
     @SubscribeEvent
     public void onConfigChanged(ConfigChangedEvent.OnConfigChangedEvent event) {
+        if (!TheOneProbe.MODID.equals(event.getModID())) {
+            return;
+        }
         Config.setupStyleConfig(Config.mainConfig);
-        Config.updateDefaultOverlayStyle();
 
         if (Config.mainConfig.hasChanged()) {
             Config.mainConfig.save();
@@ -39,7 +41,6 @@ public class ForgeEventHandlers {
     @SubscribeEvent
     public void onPlayerCloned(PlayerEvent.Clone event) {
         if (event.isWasDeath()) {
-            // We need to copyFrom the capabilities
             if (event.getOriginal().hasCapability(PlayerProperties.PLAYER_GOT_NOTE, null)) {
                 PlayerGotNote oldStore = event.getOriginal().getCapability(PlayerProperties.PLAYER_GOT_NOTE, null);
                 PlayerGotNote newStore = PlayerProperties.getPlayerGotNote(event.getEntityPlayer());
