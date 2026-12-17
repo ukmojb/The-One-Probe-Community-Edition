@@ -13,6 +13,7 @@ import java.util.List;
 public class ProbeInfo extends ElementVertical {
 
     private int elementChangeHeaderCount = 1;
+    private HarvestHint harvestHint;
     private long scrollStartTime = -1L;
 
     public ProbeInfo() {
@@ -47,6 +48,13 @@ public class ProbeInfo extends ElementVertical {
     public void toBytes(ByteBuf buf) {
         super.toBytes(buf);
         buf.writeShort(elementChangeHeaderCount);
+        if (harvestHint != null) {
+            int index = children.indexOf(harvestHint.row);
+            if (index >= 0 && index < elementChangeHeaderCount) {
+                buf.writeShort(index);
+                harvestHint.write(buf);
+            }
+        }
     }
 
     public void fromBytes(ByteBuf buf) {
@@ -58,9 +66,18 @@ public class ProbeInfo extends ElementVertical {
         }
         spacing = buf.readShort();
         alignment = ElementAlignment.values()[buf.readShort()];
-        // Older packets end after the root panel layout fields.
+        // 旧版数据包可能在根面板字段或标题行数后结束。
         elementChangeHeaderCount = buf.readableBytes() >= 2 ? buf.readUnsignedShort() : 1;
+        harvestHint = buf.isReadable() ? HarvestHint.read(buf, children.get(buf.readUnsignedShort())) : null;
         scrollStartTime = -1L;
+    }
+
+    public void setHarvestHint(HarvestHint hint) {
+        harvestHint = hint;
+    }
+
+    public HarvestHint getHarvestHint() {
+        return harvestHint;
     }
 
     public int getElementChangeHeaderCount() {

@@ -44,7 +44,7 @@ public class ClientForgeEventHandlers {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onItemTooltip(ItemTooltipEvent event) {
-        if (!Config.isJadeTheme() || !Config.jade.itemModNameTooltip || event.getItemStack().isEmpty()) {
+        if (!Config.itemModNameTooltip || event.getItemStack().isEmpty()) {
             return;
         }
         String id = event.getItemStack().getItem().getCreatorModId(event.getItemStack());
@@ -66,9 +66,9 @@ public class ClientForgeEventHandlers {
         if (event.getType() == RenderGameOverlayEvent.ElementType.ALL) {
             OverlayRenderer.startFrame();
         }
-        if (Config.isJadeTheme() && event instanceof RenderGameOverlayEvent.BossInfo && !event.isCanceled()) {
+        if (event instanceof RenderGameOverlayEvent.BossInfo && !event.isCanceled()) {
             RenderGameOverlayEvent.BossInfo bar = (RenderGameOverlayEvent.BossInfo) event;
-            if (OverlayRenderer.recordBossBar(bar.getY() + 9) && !hideJade()) {
+            if (OverlayRenderer.recordBossBar(bar.getY() + 9) && !shouldHideOverlay()) {
                 bar.setCanceled(true);
             }
         }
@@ -76,11 +76,8 @@ public class ClientForgeEventHandlers {
             return;
         }
 
-        if (Config.isJadeTheme() && hideJade()) {
+        if (shouldHideOverlay()) {
             OverlayRenderer.hideOverlay();
-            return;
-        }
-        if (!Config.isJadeTheme() && (Config.holdKeyToMakeVisible ? !KeyBindings.toggleVisible.isKeyDown() : !Config.isVisible)) {
             return;
         }
         if ((Config.isJadeTheme() || !Config.holdKeyToMakeVisible) && Loader.isModLoaded("gamestages")
@@ -107,13 +104,14 @@ public class ClientForgeEventHandlers {
         }
     }
 
-    private boolean hideJade() {
+    private boolean shouldHideOverlay() {
         Minecraft mc = Minecraft.getMinecraft();
-        return !Config.jade.displayTooltip
-                || Config.requiresVisibilityKey() && !KeyBindings.toggleVisible.isKeyDown()
-                || Config.jade.hideFromGUIs && mc.currentScreen != null
-                || Config.jade.hideFromDebug && mc.gameSettings.showDebugInfo
-                || Config.jade.hideFromTabList && mc.gameSettings.keyBindPlayerList.isKeyDown()
+        boolean holdKey = Config.requiresVisibilityKey();
+        boolean enabled = Config.isJadeTheme() ? Config.jade.displayTooltip : holdKey || Config.isVisible;
+        return !enabled || holdKey && !KeyBindings.toggleVisible.isKeyDown()
+                || Config.hideFromGUIs && mc.currentScreen != null
+                || Config.hideFromDebug && mc.gameSettings.showDebugInfo
+                || Config.hideFromTabList && mc.gameSettings.keyBindPlayerList.isKeyDown()
                 && (!mc.isIntegratedServerRunning() || mc.player.connection.getPlayerInfoMap().size() > 1
                 || mc.world.getScoreboard().getObjectiveInDisplaySlot(0) != null);
     }

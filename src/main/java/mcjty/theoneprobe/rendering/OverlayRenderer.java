@@ -1,16 +1,12 @@
 package mcjty.theoneprobe.rendering;
 
 import mcjty.theoneprobe.TheOneProbe;
-import mcjty.theoneprobe.Tools;
 import mcjty.theoneprobe.api.*;
 import mcjty.theoneprobe.apiimpl.ProbeHitData;
 import mcjty.theoneprobe.apiimpl.ProbeHitEntityData;
 import mcjty.theoneprobe.apiimpl.ProbeInfo;
-import mcjty.theoneprobe.apiimpl.elements.ElementProgress;
-import mcjty.theoneprobe.apiimpl.elements.ElementText;
 import mcjty.theoneprobe.apiimpl.providers.DefaultProbeInfoEntityProvider;
 import mcjty.theoneprobe.apiimpl.providers.DefaultProbeInfoProvider;
-import mcjty.theoneprobe.apiimpl.styles.ProgressStyle;
 import mcjty.theoneprobe.config.Config;
 import mcjty.theoneprobe.config.JadeConfig;
 import mcjty.theoneprobe.mods.crt.api.GameStageShow;
@@ -34,7 +30,6 @@ import net.minecraft.util.EnumHandSide;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.common.Loader;
 import org.apache.commons.lang3.tuple.Pair;
@@ -93,7 +88,7 @@ public class OverlayRenderer {
             RenderHelper.resetJadeBreakProgress();
         }
         // Forge 先画首领血条，再触发提示框绘制事件。重叠结果只对下一帧有效。
-        hideBossThisFrame = overlapBoss && theme != null && theme.bossBarOverlapMode == JadeConfig.BossBarMode.HIDE_BOSS_BAR;
+        hideBossThisFrame = overlapBoss && Config.bossBarOverlapMode == Config.BossBarMode.HIDE_BOSS_BAR;
         overlapBoss = false;
     }
 
@@ -135,8 +130,8 @@ public class OverlayRenderer {
         RayTraceResult mouseOver = Minecraft.getMinecraft().objectMouseOver;
 
         if (mouseOver != null) {
-            if (mouseOver.typeOfHit == RayTraceResult.Type.ENTITY && mouseOver.entityHit != null && (!jade ||
-                    (mouseOver.entityHit.isNonBoss() ? Config.jade.displayEntities : Config.jade.displayBosses))) {
+            if (mouseOver.typeOfHit == RayTraceResult.Type.ENTITY && mouseOver.entityHit != null &&
+                    (mouseOver.entityHit.isNonBoss() ? Config.displayEntities : Config.displayBosses)) {
                 GlStateManager.pushMatrix();
 
                 double scale = Config.getTooltipScale();
@@ -161,18 +156,15 @@ public class OverlayRenderer {
         Vec3d vec31 = entity.getLook(partialTicks);
         Vec3d end = start.add(vec31.x * dist, vec31.y * dist, vec31.z * dist);
 
-        if (jade) {
-            JadeConfig.FluidMode fluids = Config.jade.fluidMode;
-            mouseOver = entity.world.rayTraceBlocks(start, end, fluids == JadeConfig.FluidMode.ANY);
-            if (fluids == JadeConfig.FluidMode.FALLBACK && (mouseOver == null || !Config.jade.displayBlocks)) {
-                mouseOver = entity.world.rayTraceBlocks(start, end, true);
-            }
-            if (mouseOver != null && !Config.jade.displayBlocks &&
-                    !entity.world.getBlockState(mouseOver.getBlockPos()).getMaterial().isLiquid()) {
-                mouseOver = null;
-            }
-        } else {
-            mouseOver = entity.world.rayTraceBlocks(start, end, Config.showLiquids);
+        Config.FluidMode fluids = Config.fluidMode;
+        boolean fluidsFirst = fluids == Config.FluidMode.ANY || !Config.displayBlocks && fluids == Config.FluidMode.FALLBACK;
+        mouseOver = Config.displayBlocks || fluidsFirst ? entity.world.rayTraceBlocks(start, end, fluidsFirst) : null;
+        if (mouseOver == null && !fluidsFirst && fluids == Config.FluidMode.FALLBACK) {
+            mouseOver = entity.world.rayTraceBlocks(start, end, true);
+        }
+        if (mouseOver != null && !Config.displayBlocks &&
+                !entity.world.getBlockState(mouseOver.getBlockPos()).getMaterial().isLiquid()) {
+            mouseOver = null;
         }
         if (mouseOver == null) {
             renderFadingOverlayIfNeeded();
@@ -221,7 +213,6 @@ public class OverlayRenderer {
 
     private static void renderHUDEntity(ProbeMode mode, RayTraceResult mouseOver, double sw, double sh) {
         Entity entity = mouseOver.entityHit;
-        if (!Config.isJadeTheme() && !Config.showEntityInfo) return;
 
         String entityString = EntityList.getEntityString(entity);
         if (entityString == null && !(entity instanceof EntityPlayer)) {
@@ -288,31 +279,10 @@ public class OverlayRenderer {
         long time = System.currentTimeMillis();
 
         IElement damageElement = null;
-        boolean noHasStage = true;
-
-        if (Loader.isModLoaded("gamestages") && GameStageShow.topstage.containsKey("breakProgress")) {
-            if (!GameStageHelper.hasStage(Minecraft.getMinecraft().player, GameStageShow.topstage.get("breakProgress"))) {
-                noHasStage = false;
-            }
-        }
-
-        if (noHasStage) {
-            float damage = Minecraft.getMinecraft().playerController.curBlockDamageMP;
-            int modeId = Config.showBreakProgress;
-            if (Config.isJadeTheme()) {
-                JadeConfig.BreakMode progress = Config.jade.breakProgress;
-                modeId = progress == JadeConfig.BreakMode.BAR ? 1 : progress == JadeConfig.BreakMode.TEXT ? 2 : 0;
-                breakDamage = damage;
-            }
-            if (damage > 0 && modeId == 2) {
-                damageElement = new ElementText(Tools.text(TextFormatting.RED, Tools.translate("top.Progress"), " ", (int) (damage * 100), "%"));
-            } else if (damage > 0 && modeId == 1) {
-                damageElement = new ElementProgress((long) (damage * 100), 100, new ProgressStyle()
-                        .prefix(Tools.text(Tools.translate("top.Progress"), " ")).suffix("%").width(85)
-                        .borderColor(Config.isJadeTheme() ? Config.jade.progressBorderColor : 0)
-                        .filledColor(Config.isJadeTheme() ? Config.jade.breakProgressColor : 0xff990000)
-                        .alternateFilledColor(Config.isJadeTheme() ? Config.jade.breakProgressColor : 0xff550000));
-            }
+        String stage = Loader.isModLoaded("gamestages") ? GameStageShow.topstage.get("breakProgress") : null;
+        if (stage == null || GameStageHelper.hasStage(player, stage)) {
+            breakDamage = Minecraft.getMinecraft().playerController.curBlockDamageMP;
+            damageElement = BreakProgressElement.create(breakDamage);
         }
 
         int dimension = player.getEntityWorld().provider.getDimension();
@@ -480,17 +450,6 @@ public class OverlayRenderer {
             w = jade.width;
             h = jade.height;
             animate = Config.jade.animation && Config.jade.resizeAnimation;
-            if (bossBottom > 0) {
-                float factor = jade.scale * Config.jade.overlayScale;
-                float center = scaledWidth * Config.jade.overlayScale / 2;
-                overlapBoss = y * factor < bossBottom && x * factor < center + 91 && (x + w) * factor > center - 91;
-                if (overlapBoss && Config.jade.bossBarOverlapMode == JadeConfig.BossBarMode.HIDE_TOOLTIP) {
-                    return;
-                }
-                if (overlapBoss && Config.jade.bossBarOverlapMode == JadeConfig.BossBarMode.PUSH_DOWN) {
-                    y = Math.min((int) (scaledHeight / jade.scale) - h, (int) Math.ceil(bossBottom / factor));
-                }
-            }
         } else {
             List<IElement> elements = probeInfo.getElements();
             if (extra != null) {
@@ -499,7 +458,8 @@ public class OverlayRenderer {
             }
             columnLayout = ProbeInfoColumnLayout.create(elements, probeInfo.getElementChangeHeaderCount(),
                     scaledWidth, scaledHeight, Config.autoWrapMode, Config.autoWrapColumnHeight, Config.autoScrollMaxElements,
-                    Config.AUTO_WRAP_ELEMENT_SCROLL.equals(Config.autoWrapMode) ? probeInfo.getScrollElapsedMillis() : 0L);
+                    Config.AUTO_WRAP_ELEMENT_SCROLL.equals(Config.autoWrapMode) ? probeInfo.getScrollElapsedMillis() : 0L,
+                    probeInfo.getHarvestHint());
             w = columnLayout.getWidth() + 2 * margin;
             h = columnLayout.getHeight() + 2 * margin;
             x = style.getLeftX() != -1 ? style.getLeftX() : style.getRightX() != -1
@@ -507,6 +467,19 @@ public class OverlayRenderer {
             y = style.getTopY() != -1 ? style.getTopY() : style.getBottomY() != -1
                     ? scaledHeight - h - style.getBottomY() : (scaledHeight - h) / 2;
             animate = thick > 0 && Config.boxResizeAnimation;
+        }
+
+        if (bossBottom > 0) {
+            float layoutScale = jade == null ? 1 : jade.scale;
+            float factor = layoutScale / Config.getTooltipScale();
+            float center = scaledWidth / Config.getTooltipScale() / 2;
+            overlapBoss = y * factor < bossBottom && x * factor < center + 91 && (x + w) * factor > center - 91;
+            if (overlapBoss && Config.bossBarOverlapMode == Config.BossBarMode.HIDE_TOOLTIP) {
+                return;
+            }
+            if (overlapBoss && Config.bossBarOverlapMode == Config.BossBarMode.PUSH_DOWN) {
+                y = Math.min((int) (scaledHeight / layoutScale) - h, (int) Math.ceil(bossBottom / factor));
+            }
         }
 
         int drawX = x;
@@ -614,7 +587,7 @@ public class OverlayRenderer {
         int thickness = Math.min(settings.breakProgressThickness, height);
         int bottom = y + (top ? thickness : height) - 1;
         RenderHelper.drawJadeBreakProgress(x + indent, y, x + width - indent, bottom,
-                thickness, settings.breakProgressColor, breakDamage);
+                thickness, settings.breakProgressColor, settings.breakProgressTrackColor, breakDamage);
     }
 
     public static void renderJadePreview(ProbeInfo info, int left, int top, int width, int height) {
@@ -660,9 +633,9 @@ public class OverlayRenderer {
     private static float updateOverlayFade(boolean targetVisible) {
         boolean jade = Config.isJadeTheme();
         long now = System.currentTimeMillis();
-        if (jade && targetVisible) {
+        if (targetVisible) {
             lastTargetTime = now;
-        } else if (jade && lastPair != null && now - lastTargetTime < Config.jade.disappearingDelay * 50) {
+        } else if (lastPair != null && now - lastTargetTime < Config.disappearingDelay * 50) {
             targetVisible = true;
         }
         if (!(jade ? Config.jade.animation && Config.jade.fadeAnimation : Config.overlayFadeAnimation)) {

@@ -124,7 +124,7 @@ public class DefaultProbeInfoEntityProvider implements IProbeInfoEntityProvider 
     public void addProbeEntityInfo(ProbeMode mode, IProbeInfo probeInfo, EntityPlayer player, World world, Entity entity, IProbeHitEntityData data) {
         IProbeConfig config = Config.getRealConfig();
 
-        if (!Config.showEntityInfo && (!Config.isJadeTheme() || !world.isRemote && world.getMinecraftServer().isDedicatedServer())) {
+        if (!Config.showEntityInfo) {
             return;
         }
 

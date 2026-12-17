@@ -51,6 +51,10 @@ public class RenderHelper {
     }
 
     public static void renderEntity(Entity entity, int xPos, int yPos, float scale) {
+        renderEntityAt(entity, xPos + 8, yPos + 24, scale);
+    }
+
+    public static void renderEntityAt(Entity entity, float centerX, float baseY, float scale) {
         RenderManager renderManager = Minecraft.getMinecraft().getRenderManager();
         float playerViewY = renderManager.playerViewY;
         float rotationYaw = entity.rotationYaw;
@@ -68,7 +72,7 @@ public class RenderHelper {
         GlStateManager.enableRescaleNormal();
         GlStateManager.enableColorMaterial();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(xPos + 8, yPos + 24, 50F);
+        GlStateManager.translate(centerX, baseY, 50F);
         GlStateManager.scale(-scale, scale, scale);
         GlStateManager.rotate(180F, 0.0F, 0.0F, 1.0F);
         GlStateManager.rotate(135F, 0.0F, 1.0F, 0.0F);
@@ -329,6 +333,10 @@ public class RenderHelper {
     }
 
     public static void drawJadeBreakProgress(int x1, int y1, int x2, int y2, int thickness, int extraBorderColor, float damage) {
+        drawJadeBreakProgress(x1, y1, x2, y2, thickness, extraBorderColor, 0, damage);
+    }
+
+    static void drawJadeBreakProgress(int x1, int y1, int x2, int y2, int thickness, int fill, int track, float damage) {
         long now = System.currentTimeMillis();
         if (jadeBreakBarLastRenderTime == 0L) {
             jadeBreakBarLastRenderTime = now;
@@ -361,18 +369,20 @@ public class RenderHelper {
             return;
         }
 
-        int baseAlpha = (extraBorderColor >>> 24) & 0xFF;
-        int finalAlpha = Math.max(0, Math.min(255, Math.round(baseAlpha * jadeBreakBarAlpha * overlayAlpha)));
-        if (finalAlpha <= 0) {
-            return;
-        }
-        int animatedColor = (finalAlpha << 24) | (extraBorderColor & 0x00FFFFFF);
-
         int totalWidth = Math.max(1, x2 - x1);
         int progressWidth = Math.max(1, (int) Math.ceil(totalWidth * displayDamage));
         int right = Math.min(x2, x1 + progressWidth);
 
-        Gui.drawRect(x1, y2 - thickness + 1, right, y2 + 1, animatedColor);
+        int top = Math.max(y1, y2 - thickness + 1);
+        drawStripPart(x1, top, right, y2 + 1, fill);
+        drawStripPart(right, top, x2, y2 + 1, track);
+    }
+
+    private static void drawStripPart(int left, int top, int right, int bottom, int color) {
+        int alpha = Math.round((color >>> 24) * jadeBreakBarAlpha * overlayAlpha);
+        if (right > left && alpha > 0) {
+            Gui.drawRect(left, top, right, bottom, (alpha << 24) | (color & 0x00FFFFFF));
+        }
     }
 
     public static void drawTexturedModalRect(int x, int y, int u, int v, int width, int height, int twidth, int theight) {
@@ -713,14 +723,21 @@ public class RenderHelper {
     private static void drawText(FontRenderer font, String text, float x, float y, int color) {
         int faded = applyOverlayAlpha(color);
         // 1.12 的 FontRenderer 会把小于 4 的 alpha 当作不透明颜色。
+        if ((faded >>> 24) < 4) {
+            return;
+        }
         if (jadeTextStyle == null) {
             font.drawStringWithShadow(text, x, y, faded);
-        } else if ((faded >>> 24) >= 4) {
+        } else {
             font.drawString(text, x, y, faded, jadeTextStyle.textShadow);
         }
     }
 
     public static int renderText(Minecraft mc, int x, int y, String txt) {
+        return renderText(mc, x, y, txt, jadeTextStyle == null ? 0xFFFFFFFF : jadeTextStyle.textColor);
+    }
+
+    static int renderText(Minecraft mc, int x, int y, String txt, int color) {
         setOverlayColor();
 
         GlStateManager.pushMatrix();
@@ -735,7 +752,7 @@ public class RenderHelper {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         int width = mc.fontRenderer.getStringWidth(txt);
-        drawText(mc.fontRenderer, txt, x, y, jadeTextStyle == null ? 0xFFFFFFFF : jadeTextStyle.textColor);
+        drawText(mc.fontRenderer, txt, x, y, color);
         GlStateManager.enableLighting();
         GlStateManager.enableDepth();
         GlStateManager.enableBlend();

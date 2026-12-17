@@ -14,11 +14,13 @@ import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -42,6 +44,7 @@ public class Config {
     public static boolean extendedInMain = false;
     public static NumberFormat rfFormat = NumberFormat.COMPACT;
     public static NumberFormat tankFormat = NumberFormat.COMPACT;
+    public static boolean hideEmptyTanks = true;
     public static int timeout = 300;
     public static int waitingForServerTimeout = 2000;
     public static int maxPacketToServer = 20000;
@@ -59,13 +62,22 @@ public class Config {
     public static boolean probeEntityDistance = false;
     public static boolean showVillagerCareer = true;
     public static boolean showVillagerCareerLevel = true;
-    public static boolean showLiquids = false;
+    public enum FluidMode { ANY, NONE, FALLBACK }
+    public enum BossBarMode { NO_OPERATION, PUSH_DOWN, HIDE_TOOLTIP, HIDE_BOSS_BAR }
+
+    public static FluidMode fluidMode = FluidMode.ANY;
+    public static BossBarMode bossBarOverlapMode = BossBarMode.PUSH_DOWN;
+    public static boolean displayBlocks = true, displayEntities = true, displayBosses = true;
+    public static boolean hideFromTabList = true, hideFromGUIs = true, hideFromDebug;
+    public static boolean itemModNameTooltip, compactNumbers = true;
+    public static float disappearingDelay;
     public static boolean showLiquidWithBucket = true;
     public static boolean isVisible = true;
     public static boolean compactEqualStacks = true;
     public static boolean holdKeyToMakeVisible = false;
     public static boolean showDebugInfo = true;
     public static int showBreakProgress = 1;
+    public static BreakProgressConfig breakProgress = new BreakProgressConfig(new Configuration(), null);
     public static final String AUTO_WRAP_NONE = "NONE";
     public static final String AUTO_WRAP_ALL_CHANGE = "ALL_CHANGE";
     public static final String AUTO_WRAP_ELEMENT_CHANGE = "ELEMENT_CHANGE";
@@ -83,6 +95,8 @@ public class Config {
     public static boolean overlayFadeAnimation = false;
     public static float overlayFadeSpeed = 0.6f;
     public static boolean harvestStyleVanilla = true;
+    public static boolean showHarvestToolIcons = true;
+    public static int harvestToolIconMode = 2;
     public static boolean showCustomHarvestLevelName = false;
     public static boolean showEntityModel = true;
     public static float entityModelMaxSize = 25.0f;
@@ -115,7 +129,7 @@ public class Config {
 
     public static TopDisplayTheme displayTheme;
     private static IOverlayStyle defaultOverlayStyle;
-    private static JadeConfig.FluidMode lastFluidMode = JadeConfig.FluidMode.ANY;
+    private static FluidMode lastFluidMode = FluidMode.ANY;
     private static ProbeConfig defaultConfig = new ProbeConfig();
     private static IProbeConfig realConfig;
 
@@ -160,6 +174,8 @@ public class Config {
         showCollarColor = cfg.getBoolean("showCollarColor", CATEGORY_THEONEPROBE, showCollarColor, "If true show the color of the collar of a wolf");
         defaultConfig.setRFMode(cfg.getInt("showRF", CATEGORY_THEONEPROBE, defaultConfig.getRFMode(), 0, 2, "How to display RF: 0 = do not show, 1 = show in a bar, 2 = show as text"));
         defaultConfig.setTankMode(cfg.getInt("showTank", CATEGORY_THEONEPROBE, defaultConfig.getTankMode(), 0, 2, "How to display tank contents: 0 = do not show, 1 = show in a bar, 2 = show as text"));
+        hideEmptyTanks = cfg.getBoolean("hideEmptyTanks", CATEGORY_THEONEPROBE, true,
+                "Hide empty tanks in containers with multiple fluid tanks. Set to false to show all tanks. Single tanks are always shown when tank information is enabled.");
         int fmt = cfg.getInt("rfFormat", CATEGORY_THEONEPROBE, rfFormat.ordinal(), 0, 2, "Format for displaying RF: 0 = full, 1 = compact, 2 = comma separated");
         rfFormat = NumberFormat.values()[fmt];
         fmt = cfg.getInt("tankFormat", CATEGORY_THEONEPROBE, tankFormat.ordinal(), 0, 2, "Format for displaying tank contents: 0 = full, 1 = compact, 2 = comma separated");
@@ -223,7 +239,7 @@ public class Config {
     public static void setupStyleConfig(Configuration cfg) {
         displayTheme = TopDisplayTheme.valueOf(cfg.getString("DisplayTheme",
                 CATEGORY_CLIENT, TopDisplayTheme.VANILLA.name(),
-                "VANILLA uses the appearance settings in the client section. JADE uses the jade section.", DISPLAY_THEMES));
+                "Both themes share client display options. JADE uses the jade section for its appearance.", DISPLAY_THEMES));
 
         leftX = cfg.getInt("boxLeftX", CATEGORY_CLIENT, leftX, -1, 10000, "The distance to the left side of the screen. Use -1 if you don't want to set this");
         rightX = cfg.getInt("boxRightX", CATEGORY_CLIENT, rightX, -1, 10000, "The distance to the right side of the screen. Use -1 if you don't want to set this");
@@ -233,7 +249,6 @@ public class Config {
         boxFillColor = parseColor(cfg.getString("boxFillColor", CATEGORY_CLIENT, Integer.toHexString(boxFillColor), "Color of the box (0 to disable)"));
         boxThickness = cfg.getInt("boxThickness", CATEGORY_CLIENT, boxThickness, 0, 20, "Thickness of the border of the box (0 to disable)");
         boxOffset = cfg.getInt("boxOffset", CATEGORY_CLIENT, boxOffset, 0, 20, "How much the border should be offset (i.e. to create an 'outer' border)");
-        showLiquids = cfg.getBoolean("showLiquids", CATEGORY_CLIENT, showLiquids, "If true show liquid information when the probe hits liquid first");
         showLiquidWithBucket = cfg.getBoolean("showLiquidWithBucket", CATEGORY_CLIENT, showLiquidWithBucket, "If it is true, the liquid will be displayed as a barrel containing that liquid; otherwise, it will simply display the liquid directly.");
         isVisible = cfg.getBoolean("isVisible", CATEGORY_CLIENT, isVisible, "Toggle default probe visibility (client can override)");
         holdKeyToMakeVisible = cfg.getBoolean("holdKeyToMakeVisible", CATEGORY_CLIENT, holdKeyToMakeVisible, "If true then the probe hotkey must be held down to show the tooltip");
@@ -241,17 +256,24 @@ public class Config {
         tooltipScale = cfg.getFloat("tooltipScale", CATEGORY_CLIENT, tooltipScale, 0.4f, 5.0f, "The scale of the tooltips, 1 is default, 2 is smaller");
         chestContentsBorderColor = parseColor(cfg.getString("chestContentsBorderColor", CATEGORY_CLIENT, Integer.toHexString(chestContentsBorderColor), "Color of the border of the chest contents box (0 to disable)"));
         showBreakProgress = cfg.getInt("showBreakProgress", CATEGORY_CLIENT, showBreakProgress, 0, 2, "0 means don't show break progress, 1 is show as bar, 2 is show as text");
+        breakProgress = new BreakProgressConfig(cfg, null);
         autoWrapMode = loadAutoWrapMode(cfg, CATEGORY_CLIENT);
         autoWrapColumnHeight = cfg.getFloat("autoWrapColumnHeight", CATEGORY_CLIENT, autoWrapColumnHeight, 0.1f, 1.0f, "Maximum target height of a probe column as a fraction of the screen height");
         autoScrollMaxElements = cfg.getInt("autoScrollMaxElements", CATEGORY_CLIENT, autoScrollMaxElements, 1, 100, "Maximum number of non-header elements visible at once in ELEMENT_SCROLL mode");
         boxResizeAnimation = cfg.getBoolean("boxResizeAnimation", CATEGORY_CLIENT, boxResizeAnimation, "If true the probe box smoothly animates size changes when displayed information changes");
         overlayFadeAnimation = cfg.getBoolean("overlayFadeAnimation", CATEGORY_CLIENT, false, "Fade the VANILLA overlay in and out.");
         overlayFadeSpeed = cfg.getFloat("overlayFadeSpeed", CATEGORY_CLIENT, overlayFadeSpeed, 0.1f, 5.0f, "Change in opacity per client tick when the VANILLA overlay fades in or out.");
+        loadOverlayOptions(cfg);
+        moveJadeOption(cfg, "harvestTool", "showHarvestToolIcons");
+        moveJadeOption(cfg, "harvestToolMode", "harvestToolIconMode");
+        showHarvestToolIcons = cfg.getBoolean("showHarvestToolIcons", CATEGORY_CLIENT, true,
+                "Show tool icons beside the block name instead of the harvest level line in both VANILLA and JADE.");
+        harvestToolIconMode = cfg.getInt("harvestToolIconMode", CATEGORY_CLIENT, 2, 1, 2,
+                "When tool icons are enabled: 1 = icons only, hide unmatched tools. 2 = icons through diamond, show TOP's harvest level line above diamond.");
         harvestStyleVanilla = cfg.getBoolean("harvestStyleVanilla", CATEGORY_CLIENT, harvestStyleVanilla, "true means shows harvestability with vanilla style icons");
         showCustomHarvestLevelName = cfg.getBoolean("showCustomHarvestLevelName", CATEGORY_CLIENT, showCustomHarvestLevelName, "true means shows Custom harvestLevel (you can chance name in the lang)");
         showEntityModel = cfg.getBoolean("showEntityModel", CATEGORY_CLIENT, showEntityModel, "true means shows entity model");
         entityModelMaxSize = cfg.getFloat("entityModelMaxSize", CATEGORY_CLIENT, entityModelMaxSize, 8.0f, 200.0f, "Maximum rendered width or height of entity models in the probe overlay. Larger models are scaled down to fit");
-        showEntityInfo = cfg.getBoolean("showEntityInfo", CATEGORY_CLIENT, showEntityInfo, "true means shows entity info");
         showEntityHealth = cfg.getBoolean("showEntityHealth", CATEGORY_CLIENT, showEntityHealth, "true means shows entity health");
         showEntityArmor = cfg.getBoolean("showEntityArmor", CATEGORY_CLIENT, showEntityArmor, "true means shows entity armor value");
         showVillagerCareer = cfg.getBoolean("showVillagerCareer", CATEGORY_CLIENT, showVillagerCareer, "true means shows villager career");
@@ -270,6 +292,76 @@ public class Config {
 
         jade = new JadeConfig(cfg);
         updateDefaultOverlayStyle();
+    }
+
+    private static void loadOverlayOptions(Configuration cfg) {
+        ConfigCategory client = cfg.getCategory(CATEGORY_CLIENT);
+        if (client.containsKey("showLiquids")) {
+            boolean liquids = client.remove("showLiquids").getBoolean();
+            if (!client.containsKey("fluidMode") && (!isJadeTheme() || !cfg.hasKey(CATEGORY_JADE, "fluidMode"))) {
+                cfg.get(CATEGORY_CLIENT, "fluidMode", liquids ? FluidMode.ANY.name() : FluidMode.NONE.name());
+            }
+        }
+        if (FMLCommonHandler.instance().getSide().isServer()) {
+            showEntityInfo = cfg.getBoolean("showEntityInfo", CATEGORY_CLIENT, true, "Allow the server to provide entity information.");
+        } else if (client.containsKey("showEntityInfo")) {
+            boolean entities = client.remove("showEntityInfo").getBoolean();
+            for (String key : new String[]{"displayEntities", "displayBosses"}) {
+                if (!client.containsKey(key) && (!isJadeTheme() || !cfg.hasKey(CATEGORY_JADE, key))) {
+                    cfg.get(CATEGORY_CLIENT, key, entities);
+                }
+            }
+        }
+        for (String key : new String[]{"itemModNameTooltip", "compactNumbers", "displayBlocks", "displayEntities",
+                "displayBosses", "fluidMode", "hideFromTabList", "hideFromGUIs", "hideFromDebug",
+                "bossBarOverlapMode", "disappearingDelay"}) {
+            moveJadeOption(cfg, key, key);
+        }
+        itemModNameTooltip = cfg.getBoolean("itemModNameTooltip", CATEGORY_CLIENT, false, "Show the source mod name in inventory item tooltips.");
+        compactNumbers = cfg.getBoolean("compactNumbers", CATEGORY_CLIENT, true, "Abbreviate item counts using k, m, b, and t.");
+        displayBlocks = cfg.getBoolean("displayBlocks", CATEGORY_CLIENT, true, "Show block information.");
+        displayEntities = cfg.getBoolean("displayEntities", CATEGORY_CLIENT, true, "Show information about non-boss entities.");
+        displayBosses = cfg.getBoolean("displayBosses", CATEGORY_CLIENT, true, "Show information about bosses.");
+        fluidMode = option(cfg, CATEGORY_CLIENT, "fluidMode", FluidMode.ANY, "Show fluids, ignore fluids, or show them only when there is no other target.", FluidMode.values());
+        hideFromTabList = cfg.getBoolean("hideFromTabList", CATEGORY_CLIENT, true, "Hide the overlay while the player list is open.");
+        hideFromGUIs = cfg.getBoolean("hideFromGUIs", CATEGORY_CLIENT, true, "Hide the overlay while a GUI is open.");
+        hideFromDebug = cfg.getBoolean("hideFromDebug", CATEGORY_CLIENT, false, "Hide the overlay while the F3 debug screen is open.");
+        bossBarOverlapMode = option(cfg, CATEGORY_CLIENT, "bossBarOverlapMode", BossBarMode.PUSH_DOWN, "When the overlay overlaps a boss bar, allow the overlap, move the overlay down, hide the overlay, or hide the boss bar.", BossBarMode.values());
+        disappearingDelay = number(cfg, CATEGORY_CLIENT, "disappearingDelay", 0, 0, 200, "Number of ticks to keep the overlay visible after looking away from a target.");
+    }
+
+    private static void moveJadeOption(Configuration cfg, String oldName, String newName) {
+        if (!cfg.hasKey(CATEGORY_JADE, oldName)) {
+            return;
+        }
+        Property old = cfg.getCategory(CATEGORY_JADE).remove(oldName);
+        if (!cfg.hasKey(CATEGORY_CLIENT, newName)) {
+            old.setName(newName);
+            cfg.getCategory(CATEGORY_CLIENT).put(newName, old);
+        }
+    }
+
+    static float number(Configuration cfg, String category, String key, float value, float min, float max, String comment) {
+        float number = cfg.getFloat(key, category, value, min, max, comment);
+        if (Float.isFinite(number)) {
+            return number;
+        }
+        LogManager.getLogger().error("Invalid {}.{} value {}. Resetting to {}.", category, key, number, value);
+        cfg.getCategory(category).get(key).set(Float.toString(value));
+        return value;
+    }
+
+    static <T extends Enum<T>> T option(Configuration cfg, String category, String key, T initial, String comment, T[] options) {
+        String[] names = Arrays.stream(options).map(Enum::name).toArray(String[]::new);
+        String value = cfg.getString(key, category, initial.name(), comment + " " + String.join(", ", names), names);
+        for (T option : options) {
+            if (option.name().equalsIgnoreCase(value)) {
+                return option;
+            }
+        }
+        LogManager.getLogger().error("Invalid {}.{} value {}. Resetting to {}.", category, key, value, initial);
+        cfg.getCategory(category).get(key).set(initial.name());
+        return initial;
     }
 
     static String loadAutoWrapMode(Configuration cfg, String category) {
@@ -305,7 +397,7 @@ public class Config {
     }
 
     public static boolean showsLiquids() {
-        return isJadeTheme() ? jade.fluidMode != JadeConfig.FluidMode.NONE : showLiquids;
+        return fluidMode != FluidMode.NONE;
     }
 
     private static void saveJade() {
@@ -334,18 +426,12 @@ public class Config {
     }
 
     public static void setLiquids(boolean liquids) {
-        Configuration cfg = mainConfig;
-        if (isJadeTheme()) {
-            if (jade.fluidMode != JadeConfig.FluidMode.NONE) {
-                lastFluidMode = jade.fluidMode;
-            }
-            cfg.getCategory(CATEGORY_JADE).get("fluidMode").set(liquids ? lastFluidMode.name() : JadeConfig.FluidMode.NONE.name());
-            saveJade();
-            return;
+        if (showsLiquids()) {
+            lastFluidMode = fluidMode;
         }
-        Config.showLiquids = liquids;
-        cfg.get(CATEGORY_CLIENT, "showLiquids", showLiquids).set(liquids);
-        cfg.save();
+        fluidMode = liquids ? lastFluidMode : FluidMode.NONE;
+        mainConfig.getCategory(CATEGORY_CLIENT).get("fluidMode").set(fluidMode.name());
+        mainConfig.save();
     }
 
     public static void setVisible(boolean visible) {

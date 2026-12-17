@@ -34,7 +34,7 @@ public class ElementProgressRender {
         } else {
             int textWidth = Config.isJadeTheme() && Config.jade.textBackgroundOpacity > 0 && text != null
                     ? Minecraft.getMinecraft().fontRenderer.getStringWidth(text) : 0;
-            renderBar(style, current, max, x, y, w, h, textWidth);
+            renderBar(style, current, max, x, y, w, h, textWidth, false);
         }
 
         if (text != null) {
@@ -42,14 +42,19 @@ public class ElementProgressRender {
         }
     }
 
-    private static void renderBar(IProgressStyle style, long current, long max, int x, int y, int w, int h, int textWidth) {
+    public static void renderBreakBar(IProgressStyle style, int percent, int x, int y, int w, int h, int textWidth) {
+        int backdrop = Config.isJadeTheme() && Config.jade.textBackgroundOpacity > 0 ? textWidth : 0;
+        renderBar(style, percent, 100, x, y, w, h, backdrop, true);
+    }
+
+    private static void renderBar(IProgressStyle style, long current, long max, int x, int y, int w, int h, int textWidth, boolean literalColors) {
         if (w <= 0 || h <= 0) {
             return;
         }
 
         int border = style.getBorderColor();
         int background = style.getBackgroundColor();
-        if (Config.isJadeTheme()) {
+        if (!literalColors && Config.isJadeTheme()) {
             border = border == 0 || border == 0xffffffff ? Config.jade.progressBorderColor : border;
             background = background == 0 || background == 0xff000000 ? Config.jade.progressBackgroundColor : background;
         }
@@ -60,9 +65,9 @@ public class ElementProgressRender {
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        addBox(buffer, x, y, w, h, border, background);
+        addBox(buffer, x, y, w, h, border, background, literalColors);
         if (width > 0 && h > 2) {
-            addFill(buffer, x + 1, y + 1, width, h - 2, filled, alternate);
+            addFill(buffer, x + 1, y + 1, width, h - 2, filled, alternate, literalColors);
         }
         if (textWidth > 0 && w > 3 && h > 2) {
             int color = RenderHelper.applyOverlayAlpha(Math.round(255 * Config.jade.textBackgroundOpacity) << 24);
@@ -95,12 +100,12 @@ public class ElementProgressRender {
         return BigInteger.valueOf(current).multiply(BigInteger.valueOf(width)).divide(BigInteger.valueOf(max)).intValue();
     }
 
-    private static void addFill(BufferBuilder buffer, int x, int y, int w, int h, int filled, int alternate) {
+    private static void addFill(BufferBuilder buffer, int x, int y, int w, int h, int filled, int alternate, boolean literalColors) {
         int primary = RenderHelper.applyOverlayAlpha(filled);
         if (filled == alternate) {
             // VANILLA 中 -1 表示只画轮廓，Jade 的 FFFFFFFF 表示纯白。
-            if (!Config.isJadeTheme() && (filled == -1 || (primary >>> 24) < 255)) {
-                addBox(buffer, x, y, w, h, filled, filled);
+            if (!literalColors && !Config.isJadeTheme() && (filled == -1 || (primary >>> 24) < 255)) {
+                addBox(buffer, x, y, w, h, filled, filled, false);
             } else {
                 addRect(buffer, x, y, x + w, y + h, primary);
             }
@@ -113,17 +118,17 @@ public class ElementProgressRender {
         }
     }
 
-    private static void addBox(BufferBuilder buffer, int x, int y, int w, int h, int border, int background) {
+    private static void addBox(BufferBuilder buffer, int x, int y, int w, int h, int border, int background, boolean literalColors) {
         int right = x + w - 1;
         int bottom = y + h - 1;
-        if ((background != -1 || Config.isJadeTheme()) && w != 2 && h != 2) {
+        if ((literalColors || background != -1 || Config.isJadeTheme()) && w != 2 && h != 2) {
             // 单像素矩形的内侧坐标会反向，按 Gui.drawRect 的规则排列顶点。
             addRect(buffer, Math.min(x + 1, right), Math.min(y + 1, bottom),
                     Math.max(x + 1, right), Math.max(y + 1, bottom), RenderHelper.applyOverlayAlpha(background));
         }
         int color = RenderHelper.applyOverlayAlpha(border);
         addRect(buffer, x, y, right, y + 1, color);
-        addRect(buffer, x, y, x + 1, bottom, color);
+        addRect(buffer, x, literalColors ? y + 1 : y, x + 1, bottom, color);
         addRect(buffer, right, y, right + 1, bottom, color);
         addRect(buffer, x, bottom, right + 1, bottom + 1, color);
     }

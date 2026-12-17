@@ -1,6 +1,9 @@
 package mcjty.theoneprobe.rendering;
 
 import mcjty.theoneprobe.api.IElement;
+import mcjty.theoneprobe.apiimpl.HarvestHint;
+import mcjty.theoneprobe.apiimpl.elements.ElementEntity;
+import mcjty.theoneprobe.apiimpl.elements.ElementHorizontal;
 import mcjty.theoneprobe.apiimpl.elements.ElementVertical;
 import mcjty.theoneprobe.config.Config;
 import net.minecraft.client.Minecraft;
@@ -43,7 +46,7 @@ final class ProbeInfoColumnLayout {
         this.headerElements = headerElements;
         this.columns = columns;
         this.scrolling = scrolling;
-        this.centerFirstHeader = centerFirstHeader;
+        this.centerFirstHeader = centerFirstHeader && !hasBlockIcon(headerElements);
         this.screenWidth = Math.max(1, screenWidth);
         this.screenHeight = Math.max(1, screenHeight);
         this.scrollElapsedMillis = Math.max(0L, scrollElapsedMillis);
@@ -77,16 +80,28 @@ final class ProbeInfoColumnLayout {
         }
     }
 
-    static ProbeInfoColumnLayout create(List<IElement> elements, int elementChangeHeaderCount, int screenWidth,
-                                        int screenHeight, String autoWrapMode, float maxColumnHeightFraction,
-                                        int maxScrollElements) {
-        return create(elements, elementChangeHeaderCount, screenWidth, screenHeight, autoWrapMode,
-                maxColumnHeightFraction, maxScrollElements, 0L);
+    private static boolean hasBlockIcon(List<IElement> header) {
+        if (header.isEmpty() || !(header.get(0) instanceof ElementHorizontal)) {
+            return false;
+        }
+        IElement icon = ((ElementHorizontal) header.get(0)).getLeadingIcon();
+        return icon != null && !(icon instanceof ElementEntity);
     }
 
     static ProbeInfoColumnLayout create(List<IElement> elements, int elementChangeHeaderCount, int screenWidth,
                                         int screenHeight, String autoWrapMode, float maxColumnHeightFraction,
-                                        int maxScrollElements, long scrollElapsedMillis) {
+                                        int maxScrollElements) {
+        return create(elements, elementChangeHeaderCount, screenWidth, screenHeight, autoWrapMode,
+                maxColumnHeightFraction, maxScrollElements, 0L, null);
+    }
+
+    static ProbeInfoColumnLayout create(List<IElement> elements, int elementChangeHeaderCount, int screenWidth,
+                                        int screenHeight, String autoWrapMode, float maxColumnHeightFraction,
+                                        int maxScrollElements, long scrollElapsedMillis, HarvestHint hint) {
+        if (Config.showHarvestToolIcons && hint != null && (!hint.aboveDiamond || Config.harvestToolIconMode == 1)) {
+            elements = new ArrayList<>(elements);
+            elementChangeHeaderCount = HarvestTitle.apply(elements, elementChangeHeaderCount, hint);
+        }
         if (elements.isEmpty()) {
             return new ProbeInfoColumnLayout(Collections.emptyList(), emptyColumns());
         }

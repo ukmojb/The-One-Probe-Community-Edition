@@ -29,6 +29,7 @@ import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.fluids.*;
 import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidTankProperties;
 
 import java.util.Collections;
@@ -121,19 +122,13 @@ public class DefaultProbeInfoProvider implements IProbeInfoProvider {
             showStandardBlockInfo(config, mode, probeInfo, blockState, block, world, pos, player, data);
         }
 
-//        if (Config.isJadeTheme()) {
-//            HarvestInfoTools.showHarvestInfo(probeInfo, world, pos, block, blockState, player);
-//        } else {
-            boolean showHarvestLevel = Tools.show(mode, config.getShowHarvestLevel());
-            boolean showHarvested = Tools.show(mode, config.getShowCanBeHarvested());
-            if (showHarvested && showHarvestLevel) {
-                HarvestInfoTools.showHarvestInfo(probeInfo, world, pos, block, blockState, player);
-            } else if (showHarvestLevel) {
-                HarvestInfoTools.showHarvestLevel(probeInfo, blockState, block);
-            } else if (showHarvested) {
-                HarvestInfoTools.showCanBeHarvested(probeInfo, world, pos, block, player);
-            }
-//        }
+        boolean showHarvestLevel = Tools.show(mode, config.getShowHarvestLevel());
+        boolean showHarvested = Tools.show(mode, config.getShowCanBeHarvested());
+        if (showHarvestLevel) {
+            HarvestInfoTools.showHarvestInfo(probeInfo, world, pos, block, blockState, player, showHarvested);
+        } else if (showHarvested) {
+            HarvestInfoTools.showCanBeHarvested(probeInfo, world, pos, block, player);
+        }
 
         if (probeInfo instanceof ProbeInfo) {
             ((ProbeInfo) probeInfo).markElementChangeHeader();
@@ -155,10 +150,8 @@ public class DefaultProbeInfoProvider implements IProbeInfoProvider {
         if (config.getRFMode() > 0) {
             showRF(probeInfo, world, pos);
         }
-        if (Tools.show(mode, config.getShowTankSetting())) {
-            if (config.getTankMode() > 0) {
-                showTankInfo(probeInfo, world, pos);
-            }
+        if (Tools.show(mode, config.getShowTankSetting()) && config.getTankMode() > 0) {
+            showTankInfo(probeInfo, world, pos, config);
         }
 
         if (Tools.show(mode, config.getShowBrewStandSetting())) {
@@ -198,7 +191,6 @@ public class DefaultProbeInfoProvider implements IProbeInfoProvider {
                 MobSpawnerBaseLogic logic = ((TileEntityMobSpawner) te).getSpawnerBaseLogic();
 
                 ITextComponent mobName = Tools.getName(Tools.getCachedEntity(logic));
-//                probeInfo.text(mobName);
                 probeInfo.horizontal(probeInfo.defaultLayoutStyle()
                         .alignment(ElementAlignment.ALIGN_CENTER))
                         .text(Tools.text(LABEL, Tools.translate("top.Mob"), ": ", INFO, mobName));
@@ -209,7 +201,6 @@ public class DefaultProbeInfoProvider implements IProbeInfoProvider {
     private void showRedstonePower(IProbeInfo probeInfo, World world, IBlockState blockState, IProbeHitData data, Block block,
                                    boolean showLever) {
         if (showLever && block instanceof BlockLever) {
-            // We are showing the lever setting so we don't show redstone in that case
             return;
         }
         int redstonePower;
@@ -243,27 +234,40 @@ public class DefaultProbeInfoProvider implements IProbeInfoProvider {
         }
     }
 
-    private void showTankInfo(IProbeInfo probeInfo, World world, BlockPos pos) {
-        ProbeConfig config = Config.getDefaultConfig();
+    private void showTankInfo(IProbeInfo probeInfo, World world, BlockPos pos, IProbeConfig config) {
         TileEntity te = world.getTileEntity(pos);
-        if (te != null && te.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null)) {
-            net.minecraftforge.fluids.capability.IFluidHandler handler = te.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null);
-            if (handler != null) {
-                IFluidTankProperties[] properties = handler.getTankProperties();
-                if (properties != null) {
-                    for (IFluidTankProperties property : properties) {
-                        if (property != null) {
-                            FluidStack fluidStack = property.getContents();
-                            int maxContents = property.getCapacity();
-                            addFluidInfo(probeInfo, config, fluidStack, maxContents);
-                        }
-                    }
-                }
+        if (te == null || !te.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null)) {
+            return;
+        }
+        IFluidHandler handler = te.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null);
+        IFluidTankProperties[] tanks = handler == null ? null : handler.getTankProperties();
+        if (tanks == null) {
+            return;
+        }
+        boolean hideEmpty = Config.hideEmptyTanks && hasMultipleTanks(tanks);
+        for (IFluidTankProperties tank : tanks) {
+            if (tank == null) {
+                continue;
             }
+            FluidStack contents = tank.getContents();
+            if (hideEmpty && (contents == null || contents.amount <= 0)) {
+                continue;
+            }
+            addFluidInfo(probeInfo, config, contents, tank.getCapacity());
         }
     }
 
-    private void addFluidInfo(IProbeInfo probeInfo, ProbeConfig config, FluidStack fluidStack, int maxContents) {
+    private static boolean hasMultipleTanks(IFluidTankProperties[] tanks) {
+        int count = 0;
+        for (IFluidTankProperties tank : tanks) {
+            if (tank != null && ++count == 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void addFluidInfo(IProbeInfo probeInfo, IProbeConfig config, FluidStack fluidStack, int maxContents) {
         int contents = fluidStack == null ? 0 : fluidStack.amount;
         if (fluidStack != null) {
             probeInfo.text(Tools.text(TextStyleClass.NAME, Tools.translate("top.Liquid"), ": ", fluidStack.getLocalizedName()));

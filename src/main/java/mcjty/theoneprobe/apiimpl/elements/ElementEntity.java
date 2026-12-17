@@ -63,12 +63,12 @@ public class ElementEntity implements IElement {
 
     @Override
     public int getWidth() {
-        return style.getWidth();
+        return ElementEntityRender.layoutSize(style.getWidth(), style, entityID, previewEntity);
     }
 
     @Override
     public int getHeight() {
-        return style.getHeight();
+        return ElementEntityRender.layoutSize(style.getHeight(), style, entityID, previewEntity);
     }
 
     @Override
