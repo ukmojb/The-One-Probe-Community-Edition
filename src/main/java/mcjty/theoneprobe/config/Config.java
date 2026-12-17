@@ -95,7 +95,9 @@ public class Config {
     public static boolean overlayFadeAnimation = false;
     public static float overlayFadeSpeed = 0.6f;
     public static boolean harvestStyleVanilla = true;
-    public static boolean showHarvestToolIcons = true;
+    private enum HarvestToolIcons { AUTO, ON, OFF }
+    private static HarvestToolIcons harvestToolIcons = HarvestToolIcons.AUTO;
+    public static boolean showHarvestToolIcons;
     public static int harvestToolIconMode = 2;
     public static boolean showCustomHarvestLevelName = false;
     public static boolean showEntityModel = true;
@@ -264,10 +266,10 @@ public class Config {
         overlayFadeAnimation = cfg.getBoolean("overlayFadeAnimation", CATEGORY_CLIENT, false, "Fade the VANILLA overlay in and out.");
         overlayFadeSpeed = cfg.getFloat("overlayFadeSpeed", CATEGORY_CLIENT, overlayFadeSpeed, 0.1f, 5.0f, "Change in opacity per client tick when the VANILLA overlay fades in or out.");
         loadOverlayOptions(cfg);
-        moveJadeOption(cfg, "harvestTool", "showHarvestToolIcons");
-        moveJadeOption(cfg, "harvestToolMode", "harvestToolIconMode");
-        showHarvestToolIcons = cfg.getBoolean("showHarvestToolIcons", CATEGORY_CLIENT, true,
-                "Show tool icons beside the block name instead of the harvest level line in both VANILLA and JADE.");
+        harvestToolIcons = option(cfg, CATEGORY_CLIENT, "showHarvestToolIcons", HarvestToolIcons.AUTO,
+                "AUTO shows tool icons only with JADE. ON shows icons in every theme. OFF uses TOP's harvest level line.",
+                HarvestToolIcons.values());
+        updateHarvestToolIcons();
         harvestToolIconMode = cfg.getInt("harvestToolIconMode", CATEGORY_CLIENT, 2, 1, 2,
                 "When tool icons are enabled: 1 = icons only, hide unmatched tools. 2 = icons through diamond, show TOP's harvest level line above diamond.");
         harvestStyleVanilla = cfg.getBoolean("harvestStyleVanilla", CATEGORY_CLIENT, harvestStyleVanilla, "true means shows harvestability with vanilla style icons");
@@ -294,6 +296,11 @@ public class Config {
         updateDefaultOverlayStyle();
     }
 
+    private static void updateHarvestToolIcons() {
+        showHarvestToolIcons = harvestToolIcons == HarvestToolIcons.ON
+                || harvestToolIcons == HarvestToolIcons.AUTO && isJadeTheme();
+    }
+
     private static void loadOverlayOptions(Configuration cfg) {
         ConfigCategory client = cfg.getCategory(CATEGORY_CLIENT);
         if (client.containsKey("showLiquids")) {
@@ -315,7 +322,7 @@ public class Config {
         for (String key : new String[]{"itemModNameTooltip", "compactNumbers", "displayBlocks", "displayEntities",
                 "displayBosses", "fluidMode", "hideFromTabList", "hideFromGUIs", "hideFromDebug",
                 "bossBarOverlapMode", "disappearingDelay"}) {
-            moveJadeOption(cfg, key, key);
+            moveJadeOption(cfg, key);
         }
         itemModNameTooltip = cfg.getBoolean("itemModNameTooltip", CATEGORY_CLIENT, false, "Show the source mod name in inventory item tooltips.");
         compactNumbers = cfg.getBoolean("compactNumbers", CATEGORY_CLIENT, true, "Abbreviate item counts using k, m, b, and t.");
@@ -330,14 +337,13 @@ public class Config {
         disappearingDelay = number(cfg, CATEGORY_CLIENT, "disappearingDelay", 0, 0, 200, "Number of ticks to keep the overlay visible after looking away from a target.");
     }
 
-    private static void moveJadeOption(Configuration cfg, String oldName, String newName) {
-        if (!cfg.hasKey(CATEGORY_JADE, oldName)) {
+    private static void moveJadeOption(Configuration cfg, String key) {
+        if (!cfg.hasKey(CATEGORY_JADE, key)) {
             return;
         }
-        Property old = cfg.getCategory(CATEGORY_JADE).remove(oldName);
-        if (!cfg.hasKey(CATEGORY_CLIENT, newName)) {
-            old.setName(newName);
-            cfg.getCategory(CATEGORY_CLIENT).put(newName, old);
+        Property old = cfg.getCategory(CATEGORY_JADE).remove(key);
+        if (!cfg.hasKey(CATEGORY_CLIENT, key)) {
+            cfg.getCategory(CATEGORY_CLIENT).put(key, old);
         }
     }
 
@@ -523,6 +529,7 @@ public class Config {
     public static void setDisplayTheme(TopDisplayTheme theme) {
         Configuration cfg = mainConfig;
         displayTheme = theme;
+        updateHarvestToolIcons();
         cfg.get(CATEGORY_CLIENT, "DisplayTheme", TopDisplayTheme.VANILLA.name()).set(theme.name());
         cfg.save();
         updateDefaultOverlayStyle();
