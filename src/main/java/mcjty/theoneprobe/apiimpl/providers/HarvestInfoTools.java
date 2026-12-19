@@ -35,7 +35,8 @@ public class HarvestInfoTools {
     private static final Set<String> localizedToolClassKeys = new HashSet<>(Arrays.asList(
             "top.toolclass.Axe", "top.toolclass.Pickaxe", "top.toolclass.Shovel", "top.toolclass.Sword"
     ));
-    private static final String[] HARVEST_LEVELS = {"stone", "iron", "diamond", "obsidian"};
+    // 工具进阶直接改这玩意的,得留着
+    private static String[] harvestLevels = {"stone", "iron", "diamond", "obsidian"};
     private static final Map<String, ItemStack[]> TOOLS = new LinkedHashMap<>();
 
     static {
@@ -63,11 +64,11 @@ public class HarvestInfoTools {
         if (level < 0) {
             return Config.showCustomHarvestLevelName ? Tools.translate("top.harvestLevel.null") : null;
         }
-        if (level >= HARVEST_LEVELS.length) {
+        if (level >= harvestLevels.length) {
             return new TextComponentString(Integer.toString(level));
         }
         return Config.showCustomHarvestLevelName ? Tools.translate("top.harvestLevel." + level)
-                : new TextComponentString(HARVEST_LEVELS[level]);
+                : new TextComponentString(harvestLevels[level]);
     }
 
     static void showCanBeHarvested(IProbeInfo probeInfo, World world, BlockPos pos, Block block, EntityPlayer player) {

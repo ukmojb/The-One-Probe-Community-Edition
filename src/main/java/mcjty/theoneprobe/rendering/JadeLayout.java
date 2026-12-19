@@ -4,7 +4,6 @@ import mcjty.theoneprobe.api.ElementAlignment;
 import mcjty.theoneprobe.api.IElement;
 import mcjty.theoneprobe.api.IOverlayStyle;
 import mcjty.theoneprobe.apiimpl.ProbeInfo;
-import mcjty.theoneprobe.apiimpl.elements.ElementEntity;
 import mcjty.theoneprobe.apiimpl.elements.ElementHorizontal;
 import mcjty.theoneprobe.config.Config;
 import mcjty.theoneprobe.config.JadeConfig;
@@ -36,12 +35,12 @@ final class JadeLayout {
         if (hasTitle && settings.iconMode != JadeConfig.IconMode.INLINE && elements.get(0) instanceof ElementHorizontal) {
             leading = ((ElementHorizontal) elements.get(0)).getLeadingIcon();
         }
-        boolean iconInTitle = settings.iconMode == JadeConfig.IconMode.TOP && leading != null && !(leading instanceof ElementEntity);
+        boolean iconInTitle = settings.iconMode == JadeConfig.IconMode.TOP && leading != null;
         if (leading != null || extra != null) {
             elements = new ArrayList<>(elements);
             if (leading != null) {
                 ElementHorizontal title = ((ElementHorizontal) elements.get(0)).withoutLeadingIcon();
-                elements.set(0, iconInTitle ? new BlockTitle(leading, title, settings) : title);
+                elements.set(0, iconInTitle ? new TitleWithIcon(leading, title, settings) : title);
             }
             if (extra != null) {
                 elements.add(extra);
@@ -106,11 +105,11 @@ final class JadeLayout {
         }
     }
 
-    private static final class BlockTitle extends ElementHorizontal {
+    private static final class TitleWithIcon extends ElementHorizontal {
         private final float scale;
         private final int textOffset;
 
-        BlockTitle(IElement icon, IElement title, JadeConfig settings) {
+        TitleWithIcon(IElement icon, IElement title, JadeConfig settings) {
             super(null, settings.iconSpacing, ElementAlignment.ALIGN_TOPLEFT);
             element(icon);
             element(title);

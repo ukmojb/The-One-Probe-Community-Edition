@@ -110,10 +110,6 @@ public class ElementEntityRender {
         if (thin) {
             int available = Math.max(slot, Math.min(style.getWidth(), style.getHeight()));
             scale = Math.min(2 / size.shortEdge, available / size.extent);
-        } else if (slot <= Math.min(style.getWidth(), style.getHeight())
-                && size.peak * scale <= Config.entityModelMaxSize) {
-            RenderHelper.renderEntity(entity, x, y, scale);
-            return;
         }
         if (size.extent * scale > Config.entityModelMaxSize) {
             scale = Config.entityModelMaxSize / size.extent;

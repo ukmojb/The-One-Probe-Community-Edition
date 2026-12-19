@@ -18,7 +18,7 @@ top.toolclass.Sword=剑
 
 top.NoTool=无需工具
 top.unbreakable=无法破坏
-top.level=level
+top.level=等级
 
 top.Fuel=燃料
 top.Time=燃烧时间

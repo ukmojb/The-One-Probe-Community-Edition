@@ -273,7 +273,7 @@ public class Config {
         harvestToolIconMode = cfg.getInt("harvestToolIconMode", CATEGORY_CLIENT, 2, 1, 2,
                 "When tool icons are enabled: 1 = icons only, hide unmatched tools. 2 = icons through diamond, show TOP's harvest level line above diamond.");
         harvestStyleVanilla = cfg.getBoolean("harvestStyleVanilla", CATEGORY_CLIENT, harvestStyleVanilla, "true means shows harvestability with vanilla style icons");
-        showCustomHarvestLevelName = cfg.getBoolean("showCustomHarvestLevelName", CATEGORY_CLIENT, showCustomHarvestLevelName, "true means shows Custom harvestLevel (you can chance name in the lang)");
+        showCustomHarvestLevelName = cfg.getBoolean("showCustomHarvestLevelName", CATEGORY_CLIENT, showCustomHarvestLevelName, "Use top.harvestLevel.<level> translations for harvest level names.");
         showEntityModel = cfg.getBoolean("showEntityModel", CATEGORY_CLIENT, showEntityModel, "true means shows entity model");
         entityModelMaxSize = cfg.getFloat("entityModelMaxSize", CATEGORY_CLIENT, entityModelMaxSize, 8.0f, 200.0f, "Maximum rendered width or height of entity models in the probe overlay. Larger models are scaled down to fit");
         showEntityHealth = cfg.getBoolean("showEntityHealth", CATEGORY_CLIENT, showEntityHealth, "true means shows entity health");
